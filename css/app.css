@@ -275,7 +275,7 @@ cg-board square.move-dest:hover { background: rgba(20, 85, 30, 0.3); }
 
 .navigation { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .navigation button { height: 44px; padding: 0; font-size: 1.05rem; }
-.nav-panneau { padding: 10px 12px 12px; background: var(--bloc); }
+.nav-panneau, .pied-panneau { padding: 10px 12px 12px; background: var(--bloc); }
 .nav-mobile { display: none; }
 
 /* La liste des coups n'apparaît que dans l'onglet Analyse et dans la revue coup par coup. */
@@ -479,6 +479,61 @@ cg-board square.move-dest:hover { background: rgba(20, 85, 30, 0.3); }
 .commandes-ligne button.lecture { width: auto; padding: 0 16px; background: var(--vert); color: #fff; box-shadow: 0 3px 0 var(--vert-ombre); }
 .carte-ligne .aide-ligne { text-align: center; margin: 8px 0 0; font-size: 0.78rem; }
 
+/* --- Éditeur de position ---------------------------------------------------------------------- */
+
+/* Lien qui ressemble à un bouton secondaire */
+.bouton-lien {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 9px 16px; border-radius: 6px;
+  background: var(--bouton); color: var(--texte); box-shadow: 0 3px 0 var(--bouton-ombre);
+  font-weight: 600; font-size: 0.92rem; text-decoration: none;
+}
+.bouton-lien:hover { background: var(--survol); }
+#onglet-analyse > .bouton-lien { align-self: flex-start; }
+
+.colonne-editeur {
+  /* Deux réserves (1/8 de l'échiquier chacune) + l'échiquier doivent tenir en hauteur. */
+  --taille: min(calc((100vh - 70px) * 0.8), calc(100vw - 84px - 420px - 100px));
+  width: max(var(--taille), 280px);
+  gap: 8px;
+}
+.palette {
+  display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px;
+  width: 75%; margin: 0 auto;
+  background: var(--panneau); border-radius: var(--rayon); padding: 4px;
+}
+.case-palette {
+  aspect-ratio: 1; padding: 0; background: none; box-shadow: none; border-radius: 6px;
+  cursor: grab; touch-action: none;
+}
+.case-palette:hover:not(:disabled) { background: var(--bouton); }
+.case-palette:active:not(:disabled) { transform: none; box-shadow: none; }
+.case-palette.actif { background: var(--vert); box-shadow: inset 0 0 0 2px var(--vert-survol); }
+.palette piece { position: static; display: block; width: 100%; height: 100%; pointer-events: none; }
+#plateau-editeur.pose cg-board { cursor: crosshair; }
+#plateau-editeur.pose cg-board piece { cursor: crosshair; }
+
+.outils { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.outils button.actif { background: var(--vert); color: #fff; box-shadow: 0 3px 0 var(--vert-ombre); }
+.aide-editeur { margin: 10px 0 0; }
+.options-editeur { display: flex; flex-direction: column; gap: 12px; font-size: 0.9rem; }
+.ligne-option { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 600; }
+.ligne-option select { min-width: 9em; }
+.ligne-option select:disabled { opacity: 0.5; }
+.titre-option { font-weight: 600; display: block; margin-bottom: 6px; }
+.grille-roques { display: grid; grid-template-columns: auto 1fr 1fr; gap: 4px 12px; align-items: center; }
+.grille-roques > span { color: var(--doux); }
+.grille-roques > span.doux { font-size: 0.8rem; }
+.grille-roques .option { white-space: nowrap; }
+.grille-roques .option { display: flex; align-items: center; gap: 6px; }
+.grille-roques .option.inactif { opacity: 0.45; cursor: not-allowed; }
+.champ-fen { display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: 0.9rem; }
+.champ-fen input { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; width: 100%; }
+.actions-editeur { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
+.actions-editeur button { height: 44px; }
+#editeur-erreur { margin: 0 2px; }
+#editeur-erreur:empty { display: none; }
+
 /* --- Entraînement --------------------------------------------------------------------------- */
 
 .vue-entrainement { padding: 18px 20px; max-width: 1200px; margin: 0 auto; }
@@ -547,6 +602,8 @@ cg-board square.move-dest:hover { background: rgba(20, 85, 30, 0.3); }
   .corps-panneau { overflow: visible; }
   .liste-coups { max-height: 260px; }
 
+  .colonne-editeur { width: 100%; }
+  .palette { width: 75%; }
   .vue-entrainement { padding: 12px 8px; }
   .reglages, .disposition { grid-template-columns: 1fr; }
 }

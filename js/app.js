@@ -2,13 +2,15 @@
 // routage par #hash, raccourcis clavier.
 //
 // Routes : #/ ou #/analyse (échiquier d'analyse), #/parties (onglet Charger),
-//          #/partie/<id> (revue d'une partie), #/entrainement.
+//          #/partie/<id> (revue d'une partie), #/editeur (éditeur de position), #/entrainement.
 
 import * as api from "./api.js";
-import { afficherPartie, afficherPositionLibre, etatPlateau, idAffiche, naviguer } from "./plateau.js";
+import { afficherPartie, afficherPositionLibre, etatPlateau, idAffiche, naviguer, redessiner } from "./plateau.js";
 import "./vue-analyse.js"; // onglet Revue : s'abonne aux changements de partie et de position
 import "./vue-moteur.js";  // onglet Analyse : Stockfish en direct
+import { afficherEditeur } from "./vue-editeur.js";
 import { afficherEntrainement } from "./entrainement.js";
+import { FEN_DEPART } from "./echecs.js";
 
 const $ = (sel) => document.querySelector(sel);
 const CLE_PSEUDO = "analyseur.pseudo";
@@ -164,16 +166,29 @@ function allerAnalyseLibre() {
 
 // --- Routage ----------------------------------------------------------------
 
+// Position à ouvrir dans l'éditeur (choisie par le lien qui y mène), sinon la position affichée.
+let fenPourEditeur = null;
+
 async function router() {
   let hash = location.hash;
   if (hash === "#mes-parties") hash = "#/parties"; // ancien lien
   const correspondance = hash.match(/^#\/partie\/(.+)$/);
   const surEntrainement = hash.startsWith("#/entrainement");
-  $("#vue-partie").hidden = surEntrainement;
+  const surEditeur = hash === "#/editeur";
+  const partieCachee = $("#vue-partie").hidden;
+  $("#vue-partie").hidden = surEntrainement || surEditeur;
+  $("#vue-editeur").hidden = !surEditeur;
   $("#vue-entrainement").hidden = !surEntrainement;
   const menu = surEntrainement ? "entrainement" : hash === "#/parties" ? "parties" : "analyse";
   document.querySelectorAll("[data-menu]").forEach((lien) => lien.classList.toggle("actif", lien.dataset.menu === menu));
   if (surEntrainement) return afficherEntrainement();
+  if (surEditeur) {
+    afficherEditeur(fenPourEditeur ?? etatPlateau().fenAffichee ?? FEN_DEPART);
+    fenPourEditeur = null;
+    return;
+  }
+  // L'échiquier d'analyse réapparaît : chessground doit recalculer sa taille.
+  if (partieCachee) requestAnimationFrame(redessiner);
 
   if (correspondance) {
     const id = decodeURIComponent(correspondance[1]);
@@ -217,6 +232,19 @@ $("#bouton-nouvelle-analyse").addEventListener("click", () => {
   afficherPositionLibre();
   allerAnalyseLibre();
 });
+
+// Éditeur de position : liens d'accès, « Analyser cette position », « Annuler ».
+document.querySelectorAll("[data-editeur]").forEach((lien) => lien.addEventListener("click", (e) => {
+  e.preventDefault();
+  fenPourEditeur = lien.dataset.editeur === "depart" ? FEN_DEPART : etatPlateau().fenAffichee ?? FEN_DEPART;
+  if (location.hash === "#/editeur") router();
+  else location.hash = "#/editeur";
+}));
+document.addEventListener("analyser-position", (e) => {
+  afficherPositionLibre(e.detail);
+  allerAnalyseLibre();
+});
+document.addEventListener("quitter-editeur", () => { location.hash = "#/analyse"; });
 
 document.querySelectorAll("[data-nav]").forEach((bouton) =>
   bouton.addEventListener("click", () => naviguer(bouton.dataset.nav)),

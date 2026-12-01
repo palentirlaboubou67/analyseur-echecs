@@ -69,7 +69,10 @@ Légende : ✅ déjà dans la V2 · 🟡 en partie · ❌ manque
 - Analyse en direct : 1 à 5 lignes, temps réglable, profondeur affichée, flèche du meilleur coup, **menaces**.
 - Chargement d'une **FEN** et échiquier d'analyse libre.
 
-Reste à faire (par ordre d'utilité) : éditeur de position, flèches orange/bleues du coach,
+Deuxième lot : **éditeur de position** (réserve de pièces, trait, roques, prise en passant, FEN,
+positions impossibles refusées).
+
+Reste à faire (par ordre d'utilité) : flèches orange/bleues du coach,
 explorateur d'ouvertures, export / partage PGN, sons, temps passé par coup, lecture à voix haute.
 
 ## 5. Priorités proposées au départ

@@ -28,6 +28,12 @@ export function idAffiche() {
   return etat.id;
 }
 
+/** Recalcule la taille de l'échiquier (après qu'il a été caché puis réaffiché). */
+export function redessiner() {
+  cg?.redrawAll();
+  appliquerFormes();
+}
+
 /** État courant en lecture : {id, partie, ply, orientation, fenAffichee}. */
 export function etatPlateau() {
   return etat;
@@ -39,7 +45,9 @@ let formesProgramme = [];
 let menacesActives = false;
 
 function appliquerFormes() {
-  if (!cg) return;
+  // Échiquier caché (éditeur, entraînement) : chessground ne peut pas placer les flèches sans taille.
+  // Elles seront dessinées par redessiner() quand il réapparaîtra.
+  if (!cg || !$("#plateau").offsetWidth) return;
   const rouges = menacesActives && etat.fenAffichee
     ? menaces(etat.fenAffichee).map(({ orig, dest }) => ({ orig, dest, brush: "red" }))
     : [];

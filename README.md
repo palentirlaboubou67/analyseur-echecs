@@ -16,6 +16,11 @@ Site web (PC et téléphone) pour progresser aux échecs, en français, pour un 
 - **Analyse** : Stockfish en direct sur la position affichée (partie, variante ou ligne), 1 à 5 lignes,
   1 à 10 s par position, flèche du meilleur coup, **menaces** en flèches rouges.
 - **Charger** : PGN, **FEN** (position quelconque) ou « Nouvelle analyse » (échiquier libre), et parties chess.com.
+- **Éditeur de position** (`#/editeur`, depuis Charger ou « Modifier cette position » dans Analyse) :
+  pièces à glisser depuis la réserve ou à poser au clic, outil Effacer, trait, roques, prise en passant,
+  FEN modifiable, position de départ / vider / retourner. Les positions impossibles (roi manquant,
+  pion sur la 1re ou la 8e rangée, roi en échec du camp qui n'a pas le trait…) sont refusées avec
+  une explication, avant d'arriver à Stockfish.
 
 Fonctions reprises de la V1 :
 
@@ -66,6 +71,7 @@ Les parties et analyses sont gardées sur l'appareil (IndexedDB).
 | `js/review/` | % de gain (formule Lichess), précision, classification, coups de livre, bilan (niveau estimé, moments clés, résumé) |
 | `js/vue-analyse.js` | onglet Revue : bilan, revue coup par coup, moments clés, Réessayer |
 | `js/vue-moteur.js` | onglet Analyse : Stockfish en direct, menaces |
+| `js/vue-editeur.js`, `js/editeur/` | éditeur de position ; construction et vérification de la FEN |
 | `js/explication/` | faits vérifiables (pièces en prise, fourchettes, clouages, bilan matériel) et phrases |
 | `js/ouvertures/` | base d'ouvertures, logique de l'entraînement (ouverture forcée, bot, coach) |
 | `js/importation/` | lecture PGN, API chess.com |

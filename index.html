@@ -157,6 +157,7 @@
               <label class="option"><input type="checkbox" id="option-suivant"> Flèche du meilleur coup</label>
               <label class="option"><input type="checkbox" id="option-menaces"> Afficher les menaces (flèches rouges)</label>
             </details>
+            <a href="#/editeur" class="bouton-lien" data-editeur="courante">✎ Modifier cette position dans l'éditeur</a>
             <div id="infos-partie" class="infos-partie"></div>
           </div>
 
@@ -173,7 +174,8 @@
               <textarea id="texte-pgn" rows="6" spellcheck="false" placeholder="1. e4 e5 2. Nf3 Nc6 …   ou   rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"></textarea>
               <div class="boutons">
                 <button id="bouton-pgn" class="principal">Charger</button>
-                <button id="bouton-nouvelle-analyse" class="secondaire">Nouvelle analyse (échiquier vide)</button>
+                <button id="bouton-nouvelle-analyse" class="secondaire">Nouvelle analyse</button>
+                <a href="#/editeur" class="bouton-lien" data-editeur="depart">✎ Éditeur de position</a>
               </div>
               <p id="etat-pgn" class="etat"></p>
             </div>
@@ -216,6 +218,74 @@
           <button data-nav="suivant" title="Coup suivant (→)" aria-label="Coup suivant">▶</button>
           <button data-nav="fin" title="Fin (Fin)" aria-label="Fin">⏭</button>
           <button data-nav="retourner" title="Retourner l'échiquier (F)" aria-label="Retourner l'échiquier">⇅</button>
+        </div>
+      </aside>
+    </section>
+
+    <!-- Éditeur de position (vue-editeur.js) -->
+    <section id="vue-editeur" class="vue-partie vue-editeur" hidden>
+      <div class="colonne-plateau colonne-editeur">
+        <div class="cg-wrap palette" id="palette-haut" aria-label="Réserve de pièces"></div>
+        <div class="plateau-conteneur">
+          <div id="plateau-editeur" class="plateau"></div>
+        </div>
+        <div class="cg-wrap palette" id="palette-bas" aria-label="Réserve de pièces"></div>
+      </div>
+
+      <aside class="panneau panneau-editeur">
+        <div class="titre-panneau">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>
+          <h2>Éditeur de position</h2>
+        </div>
+        <div class="corps-panneau">
+          <div class="bloc">
+            <div class="outils" role="group" aria-label="Outil">
+              <button data-outil="deplacer" class="actif">✋ Déplacer</button>
+              <button data-outil="effacer">✕ Effacer</button>
+            </div>
+            <p class="doux aide-editeur">Glisse une pièce de la réserve sur l'échiquier, ou clique sur une pièce de la
+              réserve puis sur les cases. Pour retirer une pièce, sors-la de l'échiquier ou utilise « Effacer ».</p>
+          </div>
+
+          <div class="bloc options-editeur">
+            <label class="ligne-option">C'est au tour
+              <select id="editeur-trait">
+                <option value="w">des Blancs</option>
+                <option value="b">des Noirs</option>
+              </select>
+            </label>
+            <div class="roques">
+              <span class="titre-option">Roques encore possibles</span>
+              <div class="grille-roques">
+                <span></span><span class="doux">petit</span><span class="doux">grand</span>
+                <span>Blancs</span>
+                <label class="option"><input type="checkbox" data-roque="K" aria-label="Petit roque des Blancs"> O-O</label>
+                <label class="option"><input type="checkbox" data-roque="Q" aria-label="Grand roque des Blancs"> O-O-O</label>
+                <span>Noirs</span>
+                <label class="option"><input type="checkbox" data-roque="k" aria-label="Petit roque des Noirs"> O-O</label>
+                <label class="option"><input type="checkbox" data-roque="q" aria-label="Grand roque des Noirs"> O-O-O</label>
+              </div>
+            </div>
+            <label class="ligne-option">Prise en passant
+              <select id="editeur-ep"><option value="-">aucune</option></select>
+            </label>
+          </div>
+
+          <div class="bloc">
+            <label class="champ-fen">FEN
+              <input id="editeur-fen" type="text" spellcheck="false" autocomplete="off" aria-describedby="editeur-erreur">
+            </label>
+            <div class="boutons">
+              <button id="editeur-depart">Position de départ</button>
+              <button id="editeur-vider">Vider l'échiquier</button>
+              <button id="editeur-retourner" title="Retourner l'échiquier">⇅ Retourner</button>
+            </div>
+          </div>
+          <p id="editeur-erreur" class="etat erreur" aria-live="polite"></p>
+        </div>
+        <div class="pied-panneau actions-editeur">
+          <button id="editeur-annuler">Annuler</button>
+          <button id="editeur-analyser" class="principal">Analyser cette position</button>
         </div>
       </aside>
     </section>

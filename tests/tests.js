@@ -6,6 +6,9 @@ import { classer, estReaction, estSacrifice } from "../js/review/classification.
 import { momentsCles, niveauEstime, resumeDeroule } from "../js/review/bilan.js";
 import { classerCoups } from "../js/moteur/analyse.js";
 import {
+  PLACEMENT_DEPART, casesEnPassant, construireFen, lireFenEditeur, lirePlacement, problemePosition, roquesPossibles,
+} from "../js/editeur/position.js";
+import {
   aPieceEn, bilanLigne, decrireMateriel, ideeOuverture, menaces, numeroter, piecesEnPrise, tactiqueDuCoup,
 } from "../js/explication/faits.js";
 import { expliquerCoup, expliquerPartie } from "../js/explication/redaction.js";
@@ -428,6 +431,44 @@ test("menaces sur le camp au trait", () => {
   egal(menaces("4k3/8/8/3n4/4P3/8/8/4K3 b - - 0 1"), [{ orig: "e4", dest: "d5" }]);
   egal(menaces("4r1k1/8/8/8/8/8/8/4K3 w - - 0 1"), [{ orig: "e8", dest: "e1" }]);
   egal(menaces(FEN_DEPART), []);
+});
+
+// --- Éditeur de position -----------------------------------------------------------------------
+
+test("éditeur : lecture du placement, roques et prise en passant possibles", () => {
+  egal(lirePlacement(PLACEMENT_DEPART).size, 32);
+  egal(lirePlacement(PLACEMENT_DEPART).get("e1"), "K");
+  egal(lirePlacement("8/8/8/8/8/8/8/7"), null, "rangée incomplète");
+  egal(lirePlacement("8/8/8/8/8/8/8"), null, "7 rangées");
+  egal(lirePlacement("8/8/8/8/8/8/8/8x"), null, "lettre inconnue");
+  egal(roquesPossibles(PLACEMENT_DEPART), { K: true, Q: true, k: true, q: true });
+  egal(roquesPossibles("r3k3/8/8/8/8/8/8/4K2R"), { K: true, Q: false, k: false, q: true });
+  egal(casesEnPassant("4k3/8/8/3pP3/8/8/8/4K3", "w"), ["d6"]);
+  egal(casesEnPassant("4k3/3p4/8/3pP3/8/8/8/4K3", "w"), [], "le pion n'a pas pu venir de d7");
+  egal(casesEnPassant("4k3/8/8/8/2Pp4/8/8/4K3", "b"), ["c3"]);
+});
+
+test("éditeur : construction de la FEN", () => {
+  const tous = { K: true, Q: true, k: true, q: true };
+  egal(construireFen({ placement: PLACEMENT_DEPART, trait: "w", roques: tous }), FEN_DEPART);
+  egal(construireFen({ placement: "r3k3/8/8/8/8/8/8/4K2R", trait: "b", roques: tous }), "r3k3/8/8/8/8/8/8/4K2R b Kq - 0 1");
+  egal(construireFen({ placement: "4k3/8/8/3pP3/8/8/8/4K3", trait: "w", enPassant: "d6" }), "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1");
+  egal(construireFen({ placement: "4k3/8/8/3pP3/8/8/8/4K3", trait: "b", enPassant: "d6" }), "4k3/8/8/3pP3/8/8/8/4K3 b - - 0 1", "case impossible ignorée");
+  egal(lireFenEditeur("4k3/8/8/8/8/8/8/4K2R b K - 3 40"), { placement: "4k3/8/8/8/8/8/8/4K2R", trait: "b", roques: { K: true, Q: false, k: false, q: false }, enPassant: "-" });
+  egal(lireFenEditeur("4k3/8/8/8/8/8/8/4K2R"), { placement: "4k3/8/8/8/8/8/8/4K2R", trait: "w", roques: { K: false, Q: false, k: false, q: false }, enPassant: "-" });
+  egal(lireFenEditeur("bonjour"), null);
+});
+
+test("éditeur : positions impossibles refusées en français", () => {
+  egal(problemePosition(FEN_DEPART), null);
+  egal(problemePosition("8/8/8/8/8/8/8/4K3 w - - 0 1"), "Il manque le roi noir.");
+  egal(problemePosition("4k3/8/8/8/8/8/8/3KK3 w - - 0 1"), "Il ne peut y avoir qu'un seul roi blanc.");
+  egal(problemePosition("4k3/8/8/8/8/8/8/P3K3 w - - 0 1"), "Un pion ne peut pas être sur la première ou la dernière rangée (a1).");
+  egal(problemePosition("4k3/8/8/8/8/PPPPPPPP/P7/4K3 w - - 0 1"), "Les Blancs ont plus de 8 pions.");
+  egal(problemePosition("4k3/8/8/8/8/8/4R3/4K3 w - - 0 1"), "Le roi noir est en échec alors que c'est aux Blancs de jouer : position impossible.");
+  egal(problemePosition("4k3/8/8/8/8/8/4R3/4K3 b - - 0 1"), null, "échec au camp qui a le trait : normal");
+  egal(problemePosition("8/8/8/8/8/8/3k4/4K3 w - - 0 1"), "Le roi noir est en échec alors que c'est aux Blancs de jouer : position impossible.", "rois collés");
+  egal(problemePosition("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1"), null, "pat : position valide");
 });
 
 // --- Lancement --------------------------------------------------------------------------------
