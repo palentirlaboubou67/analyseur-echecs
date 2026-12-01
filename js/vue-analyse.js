@@ -593,6 +593,7 @@ function commencerReessai(ply) {
   capterCoups(coupEssai);
   montrerPosition(fenAvant, partie.coups[ply - 2]?.uci ?? null, []); // sans flèche : ce serait la réponse
   $("#badge-coup").hidden = true;
+  $("#legende-fleches").hidden = true; // pas de flèches pendant l'essai, donc pas de légende
   afficherReessai();
   lireSiAuto(texteReessai(), "reessai"); // remplace la lecture du coup précédent, lancée par aller()
 }
