@@ -403,6 +403,24 @@ cg-board square.move-dest:hover { background: rgba(20, 85, 30, 0.3); }
 
 .actions-ligne { display: flex; flex-wrap: wrap; gap: 8px; }
 
+/* Voix du coach : bouton 🔊 dans les bulles, réglages */
+.bouton-voix {
+  flex: none; width: 28px; height: 28px; padding: 0; margin-left: 4px;
+  background: rgba(0, 0, 0, 0.07); color: var(--bulle-texte); box-shadow: none; border-radius: 50%; font-size: 0.8rem;
+}
+.bouton-voix:hover:not(:disabled) { background: rgba(0, 0, 0, 0.14); }
+.bouton-voix:active:not(:disabled) { transform: none; box-shadow: none; }
+.tete-bulle .bouton-voix { margin-left: auto; }
+.tete-bulle .eval-bulle + .bouton-voix { margin-left: 4px; }
+.bulle-coach.resume { padding-right: 46px; }
+.bouton-voix.dans-resume { position: absolute; top: 10px; right: 10px; }
+.titre-coup .bouton-voix { background: var(--bouton); color: var(--texte); }
+.reglages-voix { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px solid var(--bord); font-size: 0.88rem; }
+.reglages-voix.compact { border-top: none; padding-top: 0; margin-bottom: 8px; }
+.ligne-voix { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.ligne-voix select { padding: 5px 8px; min-width: 0; }
+.voix-absente { margin: 0; }
+
 /* Flèches du coach : légende (mêmes couleurs que BROSSES dans js/review/fleches.js) */
 .bloc-fleches { display: flex; flex-direction: column; gap: 8px; background: var(--bloc); border-radius: var(--rayon); padding: 10px 12px; }
 .legende-fleches { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.84rem; }

@@ -10,6 +10,7 @@ import { coupsTheorie, indexerParties, pourcentages, statsPosition } from "../js
 import { ecrirePgn, nomFichier, texteEvalPgn, textePendule } from "../js/export/pgn.js";
 import { TYPES_DE_SONS, son, typeDeSon } from "../js/sons.js";
 import { bilanTemps, formaterDuree, lireCadence, tempsParCoup } from "../js/review/temps.js";
+import { decouperPhrases, sanEnParole, texteEnParole } from "../js/voix.js";
 import {
   PLACEMENT_DEPART, casesEnPassant, construireFen, lireFenEditeur, lirePlacement, problemePosition, roquesPossibles,
 } from "../js/editeur/position.js";
@@ -633,6 +634,30 @@ test("temps passé par coup d'après les pendules", () => {
 test("durées lisibles", () => {
   egal([4.25, 0, 9.96, 12, 59.6, 65, 3720, null].map(formaterDuree),
     ["4,3 s", "0 s", "10 s", "12 s", "1 min 00 s", "1 min 05 s", "1 h 02 min", ""]);
+});
+
+// --- Voix du coach ---------------------------------------------------------------------------------
+
+test("voix : les coups lus en français", () => {
+  egal(["e4", "exd5", "Nf3", "Nbd7", "R1e2", "Qxf7#", "Bb5+", "O-O", "O-O-O+", "e8=Q", "gxh1=N+", "Kd2", "b5?!"].map(sanEnParole), [
+    "e4", "e prend d5", "cavalier f3", "cavalier b d7", "tour 1 e2", "dame prend f7, échec et mat", "fou b5, échec",
+    "petit roque", "grand roque, échec", "e8, promotion en dame", "g prend h1, promotion en cavalier, échec", "roi d2", "b5",
+  ]);
+  egal(sanEnParole("bonjour"), "bonjour", "pas un coup : inchangé");
+});
+
+test("voix : phrases du coach prêtes à être prononcées", () => {
+  egal(texteEnParole("Il fallait jouer Qc7 pour ne rien perdre (9… Qc7 10. O-O-O b5 11. Bxb5)."),
+    "Il fallait jouer dame c7 pour ne rien perdre (9, dame c7 10, grand roque b5 11, fou prend b5).");
+  egal(texteEnParole("4. dxe5. Coup de livre. Il fallait jouer 12. c3 Qxb3. Ensuite"),
+    "4, d prend e5. Coup de livre. Il fallait jouer 12, c3 dame prend b3. Ensuite", "le point après une case reste une fin de phrase");
+  egal(decouperPhrases(texteEnParole("9… b5. Erreur.")), ["9, b5.", "Erreur."]);
+  egal(texteEnParole("Chances de gain : 29,7 % → 16,3 %"), "Chances de gain : 29,7 % puis 16,3 %");
+  egal(texteEnParole("⏱ Réflexion : 12 s"), "Réflexion : 12 s");
+  egal(texteEnParole("C'est parti !. Bien joué.. Pourquoi ?."), "C'est parti ! Bien joué. Pourquoi ?");
+  egal(texteEnParole("C'est une fourchette : le cavalier en c7 attaque le roi en e8."),
+    "C'est une fourchette : le cavalier en c7 attaque le roi en e8.", "une case seule reste une case");
+  egal(decouperPhrases("Un coup connu. Très bon coup ! Pourquoi ? Ensuite"), ["Un coup connu.", "Très bon coup !", "Pourquoi ?", "Ensuite"]);
 });
 
 // --- Lancement --------------------------------------------------------------------------------

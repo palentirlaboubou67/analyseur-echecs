@@ -10,6 +10,7 @@ import "./vue-analyse.js"; // onglet Revue : s'abonne aux changements de partie 
 import "./vue-moteur.js";  // onglet Analyse : Stockfish en direct
 import "./vue-explorateur.js"; // onglet Ouvertures : explorateur
 import "./vue-export.js";       // fenêtre Exporter (PGN, FEN, image)
+import "./vue-voix.js";         // réglages de la voix du coach
 import { afficherEditeur } from "./vue-editeur.js";
 import { afficherEntrainement } from "./entrainement.js";
 import { FEN_DEPART } from "./echecs.js";

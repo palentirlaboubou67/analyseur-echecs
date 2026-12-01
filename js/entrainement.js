@@ -8,6 +8,7 @@ import { moteur } from "./moteur/stockfish.js";
 import { CATEGORIES } from "./review/classification.js";
 import { BROSSES } from "./review/fleches.js";
 import { son, sonDuCoup } from "./sons.js";
+import { boutonLecture, lireSiAuto } from "./voix.js";
 
 const $ = (sel) => document.querySelector(sel);
 const CLE_REGLAGES = "analyseur.entrainement";
@@ -281,8 +282,16 @@ function afficherAvis({ classe = null, titre, phrases, meilleur = null }) {
   const explication = el("div", "explication");
   for (const p of phrases) explication.append(el("p", "", p));
   if (meilleur) explication.append(el("p", "meilleur-coup", `Meilleur coup : ${meilleur.san}`));
-  if (phrases.length || meilleur) avis.append(explication);
+  if (phrases.length || meilleur) {
+    avis.append(explication);
+    // Voix : bouton 🔊 et lecture automatique (pas pour « Le coach regarde ton coup… »).
+    const texte = `${titre}. ${phrases.join(" ")}${meilleur ? ` Meilleur coup : ${meilleur.san}.` : ""}`;
+    const id = `entrainement-${++numeroAvis}`;
+    entete.append(boutonLecture(() => texte, id));
+    lireSiAuto(texte, id);
+  }
 }
+let numeroAvis = 0;
 
 function afficherBilan() {
   const { compteurs, precision, nombre: coupsJuges } = ent.bilan();

@@ -33,6 +33,10 @@ Site web (PC et téléphone) pour progresser aux échecs, en français, pour un 
   « ⏱ Réflexion : … · il restait … » dans la bulle du coach, temps moyen et plus longue réflexion de
   chaque joueur dans le bilan. Une erreur jouée en moins de 3 s avec au moins 30 s à la pendule reçoit
   un conseil. Option pour masquer les temps (onglet Analyse › Réglages).
+- **Voix du coach** (synthèse vocale du navigateur, voix françaises du système : hors ligne sous
+  Windows avec Hortense, Julie ou Paul) : bouton 🔊 dans les bulles du coach (revue, Réessayer,
+  bilan, entraînement) et lecture automatique au choix (désactivée par défaut), avec choix de la voix
+  et de la vitesse. Les coups sont lus en français : « Nxd5+ » devient « cavalier prend d5, échec ».
 - **Sons** (bouton en bas de la barre latérale, en haut à droite sur téléphone) : coup, prise, roque,
   échec, promotion, fin de partie, essai réussi, coup refusé à l'entraînement. Ils sont synthétisés
   par le navigateur (Web Audio) : aucun fichier son, rien à télécharger, marche hors ligne.
@@ -96,6 +100,7 @@ Les parties et analyses sont gardées sur l'appareil (IndexedDB).
 | `js/vue-explorateur.js`, `js/ouvertures/explorateur.js` | onglet Ouvertures : théorie et statistiques de mes parties |
 | `js/vue-export.js`, `js/export/` | fenêtre Exporter : écriture du PGN, image PNG de la position |
 | `js/sons.js` | sons synthétisés (Web Audio), réglage activé / coupé |
+| `js/voix.js`, `js/vue-voix.js` | voix du coach (Web Speech) : coups lus en français, réglages |
 | `js/explication/` | faits vérifiables (pièces en prise, fourchettes, clouages, bilan matériel) et phrases |
 | `js/ouvertures/` | base d'ouvertures, logique de l'entraînement (ouverture forcée, bot, coach) |
 | `js/importation/` | lecture PGN, API chess.com |

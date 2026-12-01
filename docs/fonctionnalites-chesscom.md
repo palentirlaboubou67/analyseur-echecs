@@ -87,7 +87,11 @@ avec un bouton pour les couper. Pas de thèmes sonores multiples.
 Septième lot : **temps passé par coup** (liste des coups, bulle du coach, bilan, conseil sur les
 erreurs jouées trop vite).
 
-Reste à faire : lecture à voix haute du coach.
+Huitième lot : **lecture à voix haute du coach** (synthèse vocale du navigateur, coups lus en
+français, lecture automatique au choix).
+
+Toute la liste de départ est faite. Restent hors de portée sans serveur ni compte : statistiques de
+parties de maîtres dans l'explorateur, partage par lien, analyse « dans le nuage ».
 
 ## 5. Priorités proposées au départ
 

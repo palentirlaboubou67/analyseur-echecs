@@ -137,6 +137,18 @@
                     <option value="aucune">aucune</option>
                   </select>
                 </label>
+                <div class="reglages-voix" data-reglages-voix>
+                  <label class="interrupteur"><input type="checkbox" data-voix-auto><span></span>Lire le coach à voix haute</label>
+                  <div class="ligne-voix">
+                    <select data-voix-choix aria-label="Voix"></select>
+                    <select data-voix-vitesse aria-label="Vitesse de lecture">
+                      <option value="lente">lente</option>
+                      <option value="normale">normale</option>
+                      <option value="rapide">rapide</option>
+                    </select>
+                  </div>
+                  <p class="doux voix-absente" hidden>Aucune voix française n'est installée sur cet appareil : la lecture utilisera la voix par défaut.</p>
+                </div>
               </div>
             </div>
 
@@ -399,6 +411,9 @@
         <aside class="colonne-infos">
           <div class="carte coach" id="carte-coach">
             <h3 id="titre-entrainement"></h3>
+            <div class="reglages-voix compact" data-reglages-voix>
+              <label class="interrupteur"><input type="checkbox" data-voix-auto><span></span>Lire le coach à voix haute</label>
+            </div>
             <p id="theorie-entrainement" class="theorie"></p>
             <div id="avis-coach" class="avis-coach"></div>
           </div>

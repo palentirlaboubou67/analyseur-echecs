@@ -19,6 +19,7 @@ import { estTerminee } from "./moteur/analyse.js";
 import { moteur } from "./moteur/stockfish.js";
 import { memoriserLignes, ouvrirLigne } from "./vue-ligne.js";
 import { son } from "./sons.js";
+import { arreterVoix, boutonLecture, lireSiAuto } from "./voix.js";
 
 const $ = (sel) => document.querySelector(sel);
 const CLE_REGLAGE = "analyseur.reglage";
@@ -42,6 +43,7 @@ let jeton = 0;      // change à chaque partie : les sondages d'une partie préc
 let mode = "bilan"; // "bilan" | "coach"
 let moments = [];   // plies des moments clés (selon le camp choisi)
 let reessai = null; // {ply, fenAvant, lignesAvant, essai: {uci, san, fen, avis, lignesApres} | null}
+let dernierLu = null; // dernier coup lu automatiquement (pour ne pas le relire à chaque réaffichage)
 
 // --- Stockage local (préférences seulement) ---------------------------------
 
@@ -172,6 +174,8 @@ export const analyseAffichee = () => analyse;
 // --- Modes : bilan / revue coup par coup ---------------------------------------------
 
 function changerMode(nouveau) {
+  if (mode === "coach" && nouveau !== "coach") arreterVoix();
+  if (nouveau === "coach") dernierLu = null; // en (re)commençant la revue, le coup affiché est lu
   mode = nouveau;
   $("#panneau").dataset.mode = mode;
   $("#revue-bilan").hidden = !analyse || mode !== "bilan";
@@ -203,7 +207,12 @@ function calculerMoments() {
 }
 
 // L'onglet change (app.js) : un essai en cours s'arrête, il n'a de sens que dans la revue.
-document.addEventListener("onglet", (e) => { if (e.detail !== "revue") quitterReessai(); });
+document.addEventListener("onglet", (e) => {
+  if (e.detail === "revue") return;
+  quitterReessai();
+  arreterVoix();
+  dernierLu = null;
+});
 
 // --- Bilan de la partie --------------------------------------------------------------------
 
@@ -212,9 +221,13 @@ function afficherBilan() {
   const { precision, compteurs } = analyse.resume;
   const { entetes } = partie;
 
-  // Bulle du coach : comment la partie s'est jouée.
+  // Bulle du coach : comment la partie s'est jouée (avec un bouton pour l'écouter).
   const bulle = $("#resume-coach");
-  for (const phrase of resumeDeroule(partie, analyse)) bulle.append(el("p", "", phrase));
+  const resume = resumeDeroule(partie, analyse);
+  const bouton = boutonLecture(() => resume.join(" "), `bilan-${etatPlateau().id}`);
+  bouton.classList.add("dans-resume");
+  bulle.append(bouton);
+  for (const phrase of resume) bulle.append(el("p", "", phrase));
 
   // Joueurs : précision et niveau estimé
   const joueurs = el("div", "joueurs-bilan");
@@ -454,14 +467,25 @@ function afficherDetailCoup({ ply, partie }, coupJoue, infoCoup) {
     bulle.append(tete);
     // Explications rédigées à partir des faits de la position et des lignes de Stockfish.
     const phrases = analyse.explications?.[ply - 1];
-    for (const phrase of phrases?.length ? phrases : [phraseCoup(infoCoup)]) bulle.append(el("p", "", phrase));
+    const aLire = [...(phrases?.length ? phrases : [phraseCoup(infoCoup)])]; // copie : on y ajoute le conseil
+    for (const phrase of aLire) bulle.append(el("p", "", phrase));
     // Temps de réflexion (parties avec pendules) ; une erreur jouée très vite avec du temps en réserve
     // mérite un conseil, c'est souvent là que se perdent les parties à ce niveau.
     const temps = tempsDuCoup(ply);
     const fautif = ["erreur", "gaffe", "manquee"].includes(infoCoup.classification);
     if (temps != null && fautif && temps < COUP_RAPIDE && coupJoue.pendule >= TEMPS_CONFORTABLE) {
-      bulle.append(el("p", "", `Joué en ${formaterDuree(temps)} alors qu'il restait ${formaterDuree(coupJoue.pendule)} à la pendule : `
-        + "quelques secondes pour vérifier les menaces adverses auraient pu éviter cette erreur."));
+      const conseil = `Joué en ${formaterDuree(temps)} alors qu'il restait ${formaterDuree(coupJoue.pendule)} à la pendule : `
+        + "quelques secondes pour vérifier les menaces adverses auraient pu éviter cette erreur.";
+      bulle.append(el("p", "", conseil));
+      aLire.push(conseil);
+    }
+    // Voix : bouton 🔊, et lecture automatique quand on arrive sur un nouveau coup en revue guidée.
+    const texteLu = `${nomCoup(coupJoue)}. ${cat.libelle}. ${aLire.join(" ")}`;
+    const idVoix = `coup-${etatPlateau().id}-${ply}`;
+    tete.append(boutonLecture(() => texteLu, idVoix));
+    if (mode === "coach" && $("#panneau").dataset.onglet === "revue" && dernierLu !== idVoix) {
+      dernierLu = idVoix;
+      lireSiAuto(texteLu, idVoix);
     }
     if (!BONNES_CATEGORIES.has(infoCoup.classification)) {
       bulle.append(el("p", "chances", `Chances de gain : ${nombre(infoCoup.gain_avant)} % → ${nombre(infoCoup.gain_apres)} %`));
@@ -570,6 +594,7 @@ function commencerReessai(ply) {
   montrerPosition(fenAvant, partie.coups[ply - 2]?.uci ?? null, []); // sans flèche : ce serait la réponse
   $("#badge-coup").hidden = true;
   afficherReessai();
+  lireSiAuto(texteReessai(), "reessai"); // remplace la lecture du coup précédent, lancée par aller()
 }
 
 export function quitterReessai() {
@@ -607,8 +632,21 @@ function coupEssai(fen, uci) {
       ?? { classification: "bon", phrases: [], meilleur: null };
     if (ESSAI_REUSSI.has(essai.avis.classification)) son("succes");
     afficherReessai();
+    lireSiAuto(texteReessai(), "reessai");
   })();
   return true;
+}
+
+/** Ce que dit la bulle « Réessaie » (consigne, ou verdict de l'essai), pour la voix. */
+function texteReessai() {
+  if (!reessai) return "";
+  const coupRate = etatPlateau().partie.coups[reessai.ply - 1];
+  const { essai } = reessai;
+  if (!essai?.avis) return `Réessaie : trouve mieux que ${nomCoup(coupRate)}.`;
+  const { classification, phrases } = essai.avis;
+  const debut = ESSAI_REUSSI.has(classification) ? "Bien trouvé" : classification === "bon" ? "Pas mal" : "Pas encore";
+  const suite = classification === "bon" ? " C'est jouable, mais il y avait mieux." : "";
+  return `${debut} : ${essai.san}.${suite} ${phrases.join(" ")}`;
 }
 
 function recommencerEssai() {
@@ -628,7 +666,9 @@ function afficherReessai() {
   carte.replaceChildren();
 
   const bulle = el("div", "bulle-coach essai");
-  bulle.append(el("div", "tete-bulle", `↻ Réessaie : trouve mieux que ${nomCoup(coupRate)}`));
+  const teteEssai = el("div", "tete-bulle", `↻ Réessaie : trouve mieux que ${nomCoup(coupRate)}`);
+  teteEssai.append(boutonLecture(texteReessai, "reessai"));
+  bulle.append(teteEssai);
   const { essai } = reessai;
   const actions = el("div", "actions-ligne");
 
