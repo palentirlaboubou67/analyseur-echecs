@@ -59,6 +59,7 @@
           <button data-nav="suivant" title="Coup suivant" aria-label="Coup suivant">▶</button>
           <button data-nav="fin" title="Fin" aria-label="Fin">⏭</button>
           <button data-nav="retourner" title="Retourner l'échiquier" aria-label="Retourner l'échiquier">⇅</button>
+          <button data-action="exporter" title="Exporter : PGN, FEN, image" aria-label="Exporter">⤓</button>
         </div>
       </div>
 
@@ -260,6 +261,7 @@
           <button data-nav="suivant" title="Coup suivant (→)" aria-label="Coup suivant">▶</button>
           <button data-nav="fin" title="Fin (Fin)" aria-label="Fin">⏭</button>
           <button data-nav="retourner" title="Retourner l'échiquier (F)" aria-label="Retourner l'échiquier">⇅</button>
+          <button data-action="exporter" title="Exporter : PGN, FEN, image" aria-label="Exporter">⤓</button>
         </div>
       </aside>
     </section>
@@ -405,6 +407,36 @@
     </section>
   </main>
  </div>
+
+  <!-- Exporter (vue-export.js) -->
+  <dialog id="dialogue-export" class="dialogue" aria-labelledby="titre-export">
+    <div class="entete-dialogue">
+      <h2 id="titre-export">Exporter</h2>
+      <button id="export-fermer" class="lien" aria-label="Fermer">✕</button>
+    </div>
+    <section class="bloc">
+      <h3 id="export-titre-pgn">PGN de la partie</h3>
+      <div class="options-export">
+        <label class="option" id="ligne-export-analyse"><input type="checkbox" id="export-analyse" checked> <span>Inclure l'analyse (symboles, évaluations, meilleurs coups)</span></label>
+        <label class="option" id="ligne-export-pendules"><input type="checkbox" id="export-pendules" checked> <span>Inclure les pendules</span></label>
+        <label class="option" id="ligne-export-variante"><input type="checkbox" id="export-variante" checked> <span id="texte-export-variante">Inclure ma variante</span></label>
+      </div>
+      <textarea id="export-pgn" rows="9" readonly spellcheck="false" aria-label="PGN"></textarea>
+      <div class="boutons">
+        <button id="export-copier-pgn" class="principal">Copier le PGN</button>
+        <button id="export-telecharger-pgn">Télécharger (.pgn)</button>
+      </div>
+    </section>
+    <section class="bloc">
+      <h3>Position affichée</h3>
+      <input id="export-fen" type="text" readonly spellcheck="false" aria-label="FEN de la position affichée">
+      <div class="boutons">
+        <button id="export-copier-fen">Copier la FEN</button>
+        <button id="export-image">Télécharger l'image (.png)</button>
+      </div>
+    </section>
+    <p id="export-etat" class="etat" aria-live="polite"></p>
+  </dialog>
 
   <script type="module" src="js/app.js"></script>
 </body>

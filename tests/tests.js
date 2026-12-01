@@ -7,6 +7,7 @@ import { momentsCles, niveauEstime, resumeDeroule } from "../js/review/bilan.js"
 import { classerCoups } from "../js/moteur/analyse.js";
 import { flechesCoach } from "../js/review/fleches.js";
 import { coupsTheorie, indexerParties, pourcentages, statsPosition } from "../js/ouvertures/explorateur.js";
+import { ecrirePgn, nomFichier, texteEvalPgn, textePendule } from "../js/export/pgn.js";
 import {
   PLACEMENT_DEPART, casesEnPassant, construireFen, lireFenEditeur, lirePlacement, problemePosition, roquesPossibles,
 } from "../js/editeur/position.js";
@@ -537,6 +538,66 @@ test("explorateur : pourcentages qui font 100", () => {
   egal(pourcentages({ victoires: 1, nulles: 1, defaites: 1 }), { v: 34, n: 33, d: 33 });
   egal(pourcentages({ victoires: 2, nulles: 0, defaites: 1 }), { v: 67, n: 0, d: 33 });
   egal(pourcentages({ victoires: 0, nulles: 0, defaites: 0 }), { v: 0, n: 0, d: 0 });
+});
+
+// --- Export PGN ----------------------------------------------------------------------------------
+
+const surUneLigne = (t) => t.replace(/\s+/g, " ");
+
+test("export PGN : aller-retour sans perte, en-têtes dans l'ordre de la norme", () => {
+  const p = lirePgn(OPERA);
+  const texte = ecrirePgn(p);
+  egal(lirePgn(texte).coups.map((c) => c.san), p.coups.map((c) => c.san));
+  vrai(texte.startsWith('[Event "Paris"]\n[Site "?"]\n[Date "?"]\n[Round "?"]\n[White "Paul Morphy"]\n[Black "Duke Karl / Count Isouard"]\n[Result "1-0"]'), texte.slice(0, 200));
+  vrai(surUneLigne(texte).includes("1. e4 e5 2. Nf3 d6 3. d4 Bg4"));
+  vrai(surUneLigne(texte).endsWith("17. Rd8# 1-0 "), "résultat à la fin");
+  vrai(texte.split("\n").every((l) => l.length <= 80 || l.startsWith("[")), "lignes de 80 caractères au plus");
+  new Chess().loadPgn(texte); // chess.js l'accepte
+});
+
+test("export PGN : annotations de la revue, pendules, variante", () => {
+  const p = lirePgn(OPERA);
+  const analyse = {
+    positions: Array.from({ length: 34 }, (_, i) => ({ eval: i === 18 ? cp(440) : null })),
+    coups: Array.from({ length: 33 }, (_, i) => (i === 17 ? { classification: "erreur", meilleur: { san: "Qc7" } } : { classification: "meilleur" })),
+  };
+  const annote = ecrirePgn(p, { analyse, variante: { depuis: 17, sans: ["Qc7", "O-O-O"] } });
+  vrai(surUneLigne(annote).includes("9. Bg5 b5 $2 { [%eval 4.40] Erreur. Meilleur coup : Qc7. } (9... Qc7 10. O-O-O) 10. Nxb5"), surUneLigne(annote));
+  vrai(annote.includes('[Annotator "Analyseur d\'échecs (Stockfish 19)"]'));
+  egal(lirePgn(annote).coups.length, 33, "les annotations et la variante n'abîment pas la partie");
+  new Chess().loadPgn(annote);
+  // Lignes : jamais un numéro séparé de son coup, jamais une balise [%eval …] coupée en deux.
+  const lignes = annote.split("\n").filter((l) => !l.startsWith("["));
+  vrai(lignes.every((l) => !/\d+\.(\.\.)?$/.test(l) && !/\[%[^\]]*$/.test(l)), lignes.join("\n"));
+  // Très bon coup : le meilleur coup (celui joué) n'est pas répété.
+  const tresBon = ecrirePgn(p, { analyse: { positions: [], coups: [{ classification: "tresbon", meilleur: { san: "e4" } }] } });
+  vrai(surUneLigne(tresBon).includes("1. e4 $1 { Très bon coup. } 1... e5"), surUneLigne(tresBon));
+
+  const avecPendules = lirePgn('[Event "x"]\n\n1. e4 {[%clk 0:03:01.9]} 1... d5 {[%clk 0:03:00]} *');
+  vrai(surUneLigne(ecrirePgn(avecPendules)).includes("1. e4 { [%clk 0:03:01.9] } 1... d5 { [%clk 0:03:00] } *"));
+  vrai(!ecrirePgn(avecPendules, { pendules: false }).includes("%clk"));
+});
+
+test("export PGN : analyse libre depuis une position (FEN) avec ma variante", () => {
+  const fen = "4k3/8/8/8/8/8/4P3/4K3 b - - 0 1";
+  const libre = { entetes: { Event: "Analyse libre" }, fen_depart: fen, coups: [], resultat: "*" };
+  const texte = ecrirePgn(libre, { variante: { depuis: 0, sans: ["Kd7", "e4"] } });
+  vrai(texte.includes('[SetUp "1"]\n[FEN "4k3/8/8/8/8/8/4P3/4K3 b - - 0 1"]'), texte);
+  vrai(surUneLigne(texte).includes("1... Kd7 2. e4 *"), surUneLigne(texte));
+  const relu = lirePgn(texte);
+  egal([relu.fen_depart, relu.coups.map((c) => c.san)], [fen, ["Kd7", "e4"]]);
+  // Variante qui prolonge une partie terminée : le résultat devient inconnu.
+  const suite = ecrirePgn(lirePgn('[Result "1-0"]\n\n1. e4 e5 1-0'), { variante: { depuis: 2, sans: ["Nf3"] } });
+  vrai(surUneLigne(suite).includes("1. e4 e5 2. Nf3 *") && suite.includes('[Result "*"]'), surUneLigne(suite));
+});
+
+test("export PGN : évaluations, pendules, échappement, nom de fichier", () => {
+  egal([cp(35), cp(-120), cp(0), mat(3), mat(-2), { type: "mat", valeur: 0 }].map(texteEvalPgn), ["0.35", "-1.20", "0.00", "#3", "#-2", null]);
+  egal([181.9, 59.96, 3725, 0].map(textePendule), ["0:03:01.9", "0:01:00", "1:02:05", "0:00:00"]);
+  const p = lirePgn('[White "Le \\"Roi\\""]\n\n1. e4 *');
+  egal(lirePgn(ecrirePgn(p)).entetes.White, 'Le "Roi"');
+  egal(nomFichier({ White: "Paul Morphy", Black: "Duke Karl / Count Isouard", Date: "1858.??.??" }, "pgn"), "Paul_Morphy-Duke_Karl_Count_Isouard-1858.pgn");
+  egal(nomFichier({}, "png"), "partie.png");
 });
 
 // --- Lancement --------------------------------------------------------------------------------

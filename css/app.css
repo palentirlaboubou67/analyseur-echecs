@@ -273,7 +273,7 @@ cg-board square.move-dest:hover { background: rgba(20, 85, 30, 0.3); }
 .bloc .boutons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 .vide { color: var(--doux); background: var(--bloc); border-radius: var(--rayon); padding: 14px; margin: 0; }
 
-.navigation { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.navigation { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
 .navigation button { height: 44px; padding: 0; font-size: 1.05rem; }
 .nav-panneau, .pied-panneau { padding: 10px 12px 12px; background: var(--bloc); }
 .nav-mobile { display: none; }
@@ -576,6 +576,29 @@ cg-board square.move-dest:hover { background: rgba(20, 85, 30, 0.3); }
 .actions-editeur button { height: 44px; }
 #editeur-erreur { margin: 0 2px; }
 #editeur-erreur:empty { display: none; }
+
+/* --- Fenêtre Exporter -------------------------------------------------------------------------- */
+
+.dialogue {
+  width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 32px); overflow-y: auto;
+  padding: 16px; border: none; border-radius: var(--rayon);
+  background: var(--panneau); color: var(--texte);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+}
+.dialogue::backdrop { background: rgba(0, 0, 0, 0.55); }
+.dialogue .bloc { margin-top: 12px; }
+.dialogue .bloc h3 { margin-bottom: 8px; }
+.dialogue textarea { min-height: 9em; }
+.dialogue input[type="text"] { width: 100%; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
+.entete-dialogue { display: flex; align-items: center; justify-content: space-between; }
+.entete-dialogue h2 { font-size: 1.15rem; }
+.entete-dialogue .lien { font-size: 1.1rem; }
+.options-export { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; font-size: 0.88rem; }
+.options-export .option { display: flex; align-items: flex-start; gap: 8px; }
+.options-export .option input { margin-top: 2px; flex: none; }
+.options-export .option:has(input:disabled) { opacity: 0.5; cursor: not-allowed; }
+#export-etat { margin: 10px 2px 0; }
+#export-etat:empty { display: none; }
 
 /* --- Entraînement --------------------------------------------------------------------------- */
 

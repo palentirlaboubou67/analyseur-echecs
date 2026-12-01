@@ -25,6 +25,10 @@ Site web (PC et téléphone) pour progresser aux échecs, en français, pour un 
   importées, avec mes résultats (filtre par cadence), et la liste des parties passées par là (un clic
   ouvre la revue à cette position : route `#/partie/<id>@<demi-coup>`). Pas de statistiques de
   parties de maîtres : il n'existe pas de source libre utilisable sans compte ni jeton.
+- **Exporter** (bouton ⤓ sous l'échiquier) : PGN de la partie à copier ou télécharger, avec au choix
+  l'analyse (symboles !! ! ?! ? ??, évaluations `[%eval]`, meilleur coup), les pendules `[%clk]` et
+  « Ma variante » entre parenthèses ; FEN de la position affichée ; image PNG de la position.
+  Le PGN suit la norme (vérifié par chess.js) : il s'ouvre dans chess.com, Lichess, ChessBase…
 - **Charger** : PGN, **FEN** (position quelconque) ou « Nouvelle analyse » (échiquier libre), et parties chess.com.
 - **Éditeur de position** (`#/editeur`, depuis Charger ou « Modifier cette position » dans Analyse) :
   pièces à glisser depuis la réserve ou à poser au clic, outil Effacer, trait, roques, prise en passant,
@@ -83,6 +87,7 @@ Les parties et analyses sont gardées sur l'appareil (IndexedDB).
 | `js/vue-moteur.js` | onglet Analyse : Stockfish en direct, menaces |
 | `js/vue-editeur.js`, `js/editeur/` | éditeur de position ; construction et vérification de la FEN |
 | `js/vue-explorateur.js`, `js/ouvertures/explorateur.js` | onglet Ouvertures : théorie et statistiques de mes parties |
+| `js/vue-export.js`, `js/export/` | fenêtre Exporter : écriture du PGN, image PNG de la position |
 | `js/explication/` | faits vérifiables (pièces en prise, fourchettes, clouages, bilan matériel) et phrases |
 | `js/ouvertures/` | base d'ouvertures, logique de l'entraînement (ouverture forcée, bot, coach) |
 | `js/importation/` | lecture PGN, API chess.com |

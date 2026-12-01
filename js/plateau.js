@@ -29,6 +29,12 @@ export function idAffiche() {
   return etat.id;
 }
 
+/** Dernier coup surligné sur l'échiquier ("e2e4"), ou null. */
+export function dernierCoupAffiche() {
+  const dernier = cg?.state.lastMove;
+  return dernier?.length === 2 ? dernier.join("") : null;
+}
+
 /** Recalcule la taille de l'échiquier (après qu'il a été caché puis réaffiché). */
 export function redessiner() {
   cg?.redrawAll();

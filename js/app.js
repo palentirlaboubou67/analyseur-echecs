@@ -9,6 +9,7 @@ import { afficherPartie, afficherPositionLibre, aller, etatPlateau, idAffiche, n
 import "./vue-analyse.js"; // onglet Revue : s'abonne aux changements de partie et de position
 import "./vue-moteur.js";  // onglet Analyse : Stockfish en direct
 import "./vue-explorateur.js"; // onglet Ouvertures : explorateur
+import "./vue-export.js";       // fenêtre Exporter (PGN, FEN, image)
 import { afficherEditeur } from "./vue-editeur.js";
 import { afficherEntrainement } from "./entrainement.js";
 import { FEN_DEPART } from "./echecs.js";
@@ -259,6 +260,8 @@ document.querySelectorAll("[data-nav]").forEach((bouton) =>
 );
 document.addEventListener("keydown", (e) => {
   const dansUnChamp = e.target instanceof Element && e.target.closest("input, textarea, select");
+  // Une fenêtre (Exporter) est ouverte : les touches sont pour elle, pas pour l'échiquier derrière.
+  if (document.querySelector("dialog[open]")) return;
   if ($("#vue-partie").hidden || dansUnChamp || e.ctrlKey || e.metaKey || e.altKey) return;
   const actions = { ArrowLeft: "precedent", ArrowRight: "suivant", Home: "debut", End: "fin", f: "retourner", Escape: "quitter" };
   if (actions[e.key] && etatPlateau().partie) {

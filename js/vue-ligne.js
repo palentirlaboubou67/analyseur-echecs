@@ -46,6 +46,12 @@ function lignesDe(fen) {
   return cacheLignes.get(fen);
 }
 
+/** Variante ou ligne affichée (pour l'export PGN) : {titre, fen, sans} ou null. */
+export function varianteAffichee() {
+  if (!ligne?.coups.length) return null;
+  return { titre: ligne.titre, fen: ligne.fen, sans: ligne.coups.map((c) => c.san) };
+}
+
 // --- Ouvrir une ligne de Stockfish --------------------------------------------------------
 
 /** Ouvre une ligne : titre affiché, fen de départ, {uci, eval} de Stockfish. */

@@ -163,6 +163,9 @@ function afficherAnalyse(donnees) {
   majPosition(etatPlateau());
 }
 
+/** Analyse de la partie affichée (pour l'export PGN), ou null si la revue n'est pas faite. */
+export const analyseAffichee = () => analyse;
+
 // --- Modes : bilan / revue coup par coup ---------------------------------------------
 
 function changerMode(nouveau) {
