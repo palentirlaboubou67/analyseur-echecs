@@ -254,7 +254,7 @@ cg-board square.move-dest:hover { background: rgba(20, 85, 30, 0.3); }
 .titre-panneau h2 { font-size: 1.15rem; }
 .titre-panneau svg { width: 22px; height: 22px; fill: none; stroke: var(--vert-survol); stroke-width: 2; }
 
-.onglets { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--bord); }
+.onglets { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--bord); }
 .onglets button {
   background: none; box-shadow: none; border-radius: 0;
   flex-direction: column; gap: 3px; padding: 8px 4px 9px;
@@ -436,6 +436,39 @@ cg-board square.move-dest:hover { background: rgba(20, 85, 30, 0.3); }
 .infos-partie dt { color: var(--doux); }
 .infos-partie dd { margin: 0; }
 .infos-partie p { margin: 4px 0; }
+
+/* --- Onglet Ouvertures (explorateur) ------------------------------------------------------------ */
+
+.nom-position { display: flex; align-items: center; gap: 10px; padding: 10px 14px; }
+.nom-position strong { font-size: 0.98rem; line-height: 1.3; }
+.eco { flex: none; background: var(--bouton); color: var(--doux); border-radius: 4px; padding: 1px 7px; font-size: 0.78rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.entete-bloc { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.entete-bloc h3 { margin: 0; }
+.entete-bloc select { padding: 4px 8px; font-size: 0.85rem; }
+.source { margin: 8px 2px 0; font-size: 0.78rem; }
+#explorateur-etat { margin: 0 2px 8px; }
+#explorateur-etat:empty { display: none; }
+
+.lignes-explorateur { display: flex; flex-direction: column; gap: 3px; }
+.ligne-explorateur {
+  display: grid; align-items: center; gap: 10px;
+  width: 100%; padding: 6px 10px; border-radius: 5px;
+  background: var(--panneau); box-shadow: none; text-align: left; font-weight: 500;
+}
+.ligne-explorateur:hover:not(:disabled) { background: var(--bouton); }
+.ligne-explorateur:active:not(:disabled) { transform: none; box-shadow: none; }
+.ligne-explorateur.theorie { grid-template-columns: 4.2em 1fr auto; }
+.ligne-explorateur.mes-coups { grid-template-columns: 4.2em 5.6em 1fr; }
+.ligne-explorateur .san { font-weight: 800; font-variant-numeric: tabular-nums; }
+.ligne-explorateur .nom-coup { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #d4d1cc; font-size: 0.86rem; }
+.ligne-explorateur .nb { color: var(--doux); font-size: 0.8rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.barre-resultats { display: flex; height: 18px; border-radius: 3px; overflow: hidden; font-size: 0.72rem; font-weight: 700; line-height: 18px; min-width: 0; }
+.barre-resultats .part { flex-basis: 0; text-align: center; overflow: hidden; white-space: nowrap; }
+.barre-resultats .v { background: var(--victoire); color: #16240c; }
+.barre-resultats .n { background: #8b8782; color: #1f1e1b; }
+.barre-resultats .d { background: var(--defaite); color: #fff; }
+#explorateur-mes-parties { margin-top: 10px; }
+#explorateur-mes-parties:empty { display: none; }
 
 /* --- Onglet Charger ------------------------------------------------------------------------ */
 

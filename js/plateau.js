@@ -1,7 +1,7 @@
 // Vue d'une partie : échiquier, liste des coups, navigation, pendules.
 
 import { Chessground } from "../vendor/chessground.js";
-import { Chess, FEN_DEPART } from "./echecs.js";
+import { Chess, FEN_DEPART, jouerUci } from "./echecs.js";
 import { menaces } from "./explication/faits.js";
 import { BROSSES } from "./review/fleches.js";
 
@@ -185,8 +185,19 @@ function coupALaMain(orig, dest) {
   const piece = partie.get(orig);
   // Promotion : toujours en dame (comme dans l'entraînement).
   const promotion = piece?.type === "p" && (dest[1] === "8" || dest[1] === "1") ? "q" : "";
-  if (capteur?.(fen, orig + dest + promotion)) return;
-  surCoup?.(fen, orig + dest + promotion);
+  jouerCoup(orig + dest + promotion);
+}
+
+/**
+ * Joue un coup (UCI) dans la position affichée, comme si on l'avait joué sur l'échiquier :
+ * le coup suivant de la partie avance dans la partie, un autre coup ouvre « Ma variante ».
+ * (Utilisé par l'explorateur d'ouvertures.)
+ */
+export function jouerCoup(uci) {
+  const fen = etat.fenAffichee;
+  if (!fen || !jouerUci(new Chess(fen), uci)) return;
+  if (capteur?.(fen, uci)) return;
+  surCoup?.(fen, uci);
 }
 
 // Pendant qu'on regarde une ligne, les boutons ◀ ▶ (et les flèches du clavier) la parcourent.

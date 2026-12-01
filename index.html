@@ -74,6 +74,9 @@
           <button role="tab" data-onglet-bouton="analyse" aria-selected="false">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 1v4m6-4v4M9 19v4m6-4v4M1 9h4m-4 6h4m14-6h4m-4 6h4"/></svg>Analyse
           </button>
+          <button role="tab" data-onglet-bouton="ouvertures" aria-selected="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5zM12 6.5v13"/></svg>Ouvertures
+          </button>
           <button role="tab" data-onglet-bouton="charger" aria-selected="false">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 17v3h16v-3"/></svg>Charger
           </button>
@@ -176,6 +179,34 @@
           <div class="bloc-coups">
             <div id="liste-coups" class="liste-coups"></div>
             <p class="astuce doux">Déplace une pièce pour essayer ton propre coup : Stockfish et le coach te répondent.</p>
+          </div>
+
+          <!-- Onglet Ouvertures : explorateur (vue-explorateur.js) -->
+          <div id="onglet-ouvertures" class="onglet" data-contenu="ouvertures" hidden>
+            <div class="bloc nom-position">
+              <span id="explorateur-eco" class="eco"></span>
+              <strong id="explorateur-nom"></strong>
+            </div>
+            <div class="bloc">
+              <h3>Théorie</h3>
+              <div id="explorateur-theorie"></div>
+              <p class="doux source">Base d'ouvertures Lichess. Le nombre indique combien de variantes répertoriées passent par ce coup.</p>
+            </div>
+            <div class="bloc">
+              <div class="entete-bloc">
+                <h3>Mes parties</h3>
+                <select id="explorateur-cadence" aria-label="Cadence">
+                  <option value="">toutes cadences</option>
+                  <option value="bullet">bullet</option>
+                  <option value="blitz">blitz</option>
+                  <option value="rapid">rapide</option>
+                  <option value="daily">quotidienne</option>
+                </select>
+              </div>
+              <p id="explorateur-etat" class="doux"></p>
+              <div id="explorateur-mes-coups"></div>
+              <ul id="explorateur-mes-parties" class="liste-parties"></ul>
+            </div>
           </div>
 
           <!-- Onglet Charger -->

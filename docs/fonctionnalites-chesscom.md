@@ -74,8 +74,12 @@ positions impossibles refusées).
 
 Troisième lot : **flèches du coach** en 4 couleurs (vert, orange, rouge, bleu) avec légende et réglage.
 
+Quatrième lot : **explorateur d'ouvertures** (onglet Ouvertures) : théorie de la base Lichess et
+statistiques de mes parties chess.com importées. Les statistiques de parties de maîtres ne sont pas
+reprises : l'explorateur de Lichess demande désormais un jeton, et il n'y a pas d'autre source libre.
+
 Reste à faire (par ordre d'utilité) :
-explorateur d'ouvertures, export / partage PGN, sons, temps passé par coup, lecture à voix haute.
+export / partage PGN, sons, temps passé par coup, lecture à voix haute.
 
 ## 5. Priorités proposées au départ
 

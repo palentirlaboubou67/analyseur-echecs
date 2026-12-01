@@ -6,6 +6,7 @@ import { classer, estReaction, estSacrifice } from "../js/review/classification.
 import { momentsCles, niveauEstime, resumeDeroule } from "../js/review/bilan.js";
 import { classerCoups } from "../js/moteur/analyse.js";
 import { flechesCoach } from "../js/review/fleches.js";
+import { coupsTheorie, indexerParties, pourcentages, statsPosition } from "../js/ouvertures/explorateur.js";
 import {
   PLACEMENT_DEPART, casesEnPassant, construireFen, lireFenEditeur, lirePlacement, problemePosition, roquesPossibles,
 } from "../js/editeur/position.js";
@@ -493,6 +494,49 @@ test("flèches du coach : erreur (meilleur coup, punition, pièce en prise)", ()
   egal(formesTriees(flechesCoach({ fenAvant: fen2, uci: "d1e3", classification: "erreur", meilleur: { uci: "d1c3" },
     lignesApres: [ligne(apres(fen2, "d1e3"), ["e7e3"], cp(-500))] })), ["danger:e3", "danger:e7-e3", "meilleur:d1-c3"]);
   egal(flechesCoach({ fenAvant: FEN_DEPART, uci: "e2e5", classification: "gaffe" }), [], "coup illégal");
+});
+
+// --- Explorateur d'ouvertures ----------------------------------------------------------------------
+
+test("explorateur : coups de théorie avec le nom de l'ouverture", async () => {
+  const base = await baseOuvertures();
+  const apresE4 = coupsTheorie(base, apres(FEN_DEPART, "e2e4"));
+  vrai(apresE4.length > 5, `${apresE4.length} coups`);
+  const c5 = apresE4.find((c) => c.san === "c5");
+  egal([c5.uci, c5.nom], ["c7c5", "Défense sicilienne"]);
+  vrai(apresE4.every((c, i) => i === 0 || apresE4[i - 1].nb >= c.nb), "triés par nombre de variantes");
+  egal(coupsTheorie(base, "4k3/8/8/8/8/8/8/4K3 w - - 0 1"), [], "position hors théorie");
+});
+
+test("explorateur : statistiques de mes parties", () => {
+  const partie = (id, pgn, couleur, resultat, date, pseudo = "Moi", classe = "blitz") =>
+    ({ pgn, resume: { id, couleur, resultat, date, joueur: { pseudo }, cadence: { classe } } });
+  const parties = [
+    partie("a", "1. e4 e5 2. Nf3 Nc6", "blancs", "victoire", "2026-11-01"),
+    partie("b", "1. e4 c5 2. Nf3", "blancs", "defaite", "2026-11-03"),
+    partie("c", "1. d4 d5", "noirs", "nulle", "2026-11-02", "moi", "rapid"),
+    partie("d", "1. e4 e5", "noirs", "victoire", "2026-11-04", "quelquun"),
+    { pgn: "1. e4", resume: null },
+    partie("e", "pas un pgn", "blancs", "victoire", "2026-11-05"),
+  ];
+  const index = indexerParties(parties, "MOI");
+  const depart = statsPosition(index, FEN_DEPART);
+  egal(depart.total, 3, "les parties d'un autre pseudo et les PGN illisibles sont ignorés");
+  egal(depart.coups.map((c) => [c.san, c.n, c.victoires, c.nulles, c.defaites]), [["e4", 2, 1, 0, 1], ["d4", 1, 0, 1, 0]]);
+  egal(depart.parties.map((p) => p.id), ["b", "c", "a"], "les plus récentes d'abord");
+  const apresE4 = statsPosition(index, apres(FEN_DEPART, "e2e4"));
+  egal(apresE4.coups.map((c) => c.san), ["c5", "e5"]);
+  egal(apresE4.parties.map((p) => p.ply), [1, 1]);
+  egal(statsPosition(index, "4k3/8/8/8/8/8/8/4K3 w - - 0 1"), { total: 0, coups: [], parties: [] });
+  egal(statsPosition(indexerParties(parties, "moi", { cadence: "rapid" }), FEN_DEPART).total, 1, "filtre de cadence");
+  egal(statsPosition(indexerParties(parties, "moi", { demiCoupsMax: 1 }), apres(FEN_DEPART, "e2e4")).coups, [], "limite de profondeur");
+  egal(indexerParties(parties, "").size, 0, "pas de pseudo");
+});
+
+test("explorateur : pourcentages qui font 100", () => {
+  egal(pourcentages({ victoires: 1, nulles: 1, defaites: 1 }), { v: 34, n: 33, d: 33 });
+  egal(pourcentages({ victoires: 2, nulles: 0, defaites: 1 }), { v: 67, n: 0, d: 33 });
+  egal(pourcentages({ victoires: 0, nulles: 0, defaites: 0 }), { v: 0, n: 0, d: 0 });
 });
 
 // --- Lancement --------------------------------------------------------------------------------

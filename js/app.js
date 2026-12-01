@@ -5,9 +5,10 @@
 //          #/partie/<id> (revue d'une partie), #/editeur (éditeur de position), #/entrainement.
 
 import * as api from "./api.js";
-import { afficherPartie, afficherPositionLibre, etatPlateau, idAffiche, naviguer, redessiner } from "./plateau.js";
+import { afficherPartie, afficherPositionLibre, aller, etatPlateau, idAffiche, naviguer, redessiner } from "./plateau.js";
 import "./vue-analyse.js"; // onglet Revue : s'abonne aux changements de partie et de position
 import "./vue-moteur.js";  // onglet Analyse : Stockfish en direct
+import "./vue-explorateur.js"; // onglet Ouvertures : explorateur
 import { afficherEditeur } from "./vue-editeur.js";
 import { afficherEntrainement } from "./entrainement.js";
 import { FEN_DEPART } from "./echecs.js";
@@ -73,6 +74,7 @@ async function chargerParties() {
     accueil.parties = donnees.parties;
     ecrireStockage(CLE_PSEUDO, accueil.pseudo);
     afficherListe();
+    document.dispatchEvent(new CustomEvent("parties-importees")); // l'explorateur refait ses statistiques
   } catch (err) {
     etatListe.textContent = err.message;
     etatListe.classList.add("erreur");
@@ -191,11 +193,17 @@ async function router() {
   if (partieCachee) requestAnimationFrame(redessiner);
 
   if (correspondance) {
-    const id = decodeURIComponent(correspondance[1]);
-    if (idAffiche() === id) return; // déjà affichée (ex. juste après un import PGN)
+    // #/partie/<id> ou #/partie/<id>@<demi-coup> (lien de l'explorateur : ouvrir à cette position)
+    const [id, texteDemiCoup] = decodeURIComponent(correspondance[1]).split("@");
+    const demiCoup = texteDemiCoup !== undefined && /^\d+$/.test(texteDemiCoup) ? Number(texteDemiCoup) : null;
+    if (idAffiche() === id) { // déjà affichée (ex. juste après un import PGN)
+      if (demiCoup !== null) aller(demiCoup);
+      return;
+    }
     try {
       afficherPartie(await api.lirePartie(id), accueil.pseudo);
       ouvrirOnglet("revue");
+      if (demiCoup !== null) aller(demiCoup);
     } catch (err) {
       if (!idAffiche()) afficherPositionLibre();
       ouvrirOnglet("charger");

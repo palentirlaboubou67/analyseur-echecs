@@ -44,6 +44,15 @@ export async function lire(table, cle) {
   }
 }
 
+/** Toutes les valeurs d'une table ([] si le stockage est indisponible). */
+export async function lireTout(table) {
+  try {
+    return (await transaction(table, "readonly", (s) => s.getAll())) ?? [];
+  } catch {
+    return [];
+  }
+}
+
 export async function ecrire(table, cle, valeur) {
   try {
     await transaction(table, "readwrite", (s) => s.put(valeur, cle));
