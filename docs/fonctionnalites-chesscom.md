@@ -81,7 +81,10 @@ reprises : l'explorateur de Lichess demande désormais un jeton, et il n'y a pas
 Cinquième lot : **export** (PGN annoté avec variante, FEN, image PNG). Le partage par lien n'est
 pas repris : il faudrait un serveur, et l'application n'en a pas.
 
-Reste à faire (par ordre d'utilité) : sons, temps passé par coup, lecture à voix haute.
+Sixième lot : **sons** synthétisés (coup, prise, roque, échec, promotion, fin, essai réussi, refus),
+avec un bouton pour les couper. Pas de thèmes sonores multiples.
+
+Reste à faire (par ordre d'utilité) : temps passé par coup, lecture à voix haute.
 
 ## 5. Priorités proposées au départ
 

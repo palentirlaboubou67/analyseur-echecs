@@ -17,6 +17,7 @@ import { COULEURS_COACH, LIBELLES_COACH, flechesCoach } from "./review/fleches.j
 import { estTerminee } from "./moteur/analyse.js";
 import { moteur } from "./moteur/stockfish.js";
 import { memoriserLignes, ouvrirLigne } from "./vue-ligne.js";
+import { son } from "./sons.js";
 
 const $ = (sel) => document.querySelector(sel);
 const CLE_REGLAGE = "analyseur.reglage";
@@ -573,6 +574,7 @@ function coupEssai(fen, uci) {
     essai.lignesApres = lignesApres;
     essai.avis = jugerCoup(reessai.fenAvant, uci, reessai.lignesAvant, lignesApres, precedent)
       ?? { classification: "bon", phrases: [], meilleur: null };
+    if (ESSAI_REUSSI.has(essai.avis.classification)) son("succes");
     afficherReessai();
   })();
   return true;

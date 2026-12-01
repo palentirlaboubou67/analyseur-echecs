@@ -13,6 +13,7 @@ import "./vue-export.js";       // fenêtre Exporter (PGN, FEN, image)
 import { afficherEditeur } from "./vue-editeur.js";
 import { afficherEntrainement } from "./entrainement.js";
 import { FEN_DEPART } from "./echecs.js";
+import { activerSons, son, sonsActifs } from "./sons.js";
 
 const $ = (sel) => document.querySelector(sel);
 const CLE_PSEUDO = "analyseur.pseudo";
@@ -241,6 +242,22 @@ $("#bouton-nouvelle-analyse").addEventListener("click", () => {
   afficherPositionLibre();
   allerAnalyseLibre();
 });
+
+// Sons : bouton de la barre latérale (le réglage est gardé sur l'appareil).
+function majBoutonSons() {
+  const actifs = sonsActifs();
+  const bouton = $("#bouton-sons");
+  bouton.setAttribute("aria-pressed", String(actifs));
+  bouton.classList.toggle("muet", !actifs);
+  bouton.title = actifs ? "Sons activés : cliquer pour les couper" : "Sons coupés : cliquer pour les activer";
+  bouton.querySelector("span").textContent = actifs ? "Sons" : "Muet";
+}
+$("#bouton-sons").addEventListener("click", () => {
+  activerSons(!sonsActifs());
+  majBoutonSons();
+  son("coup"); // petit retour sonore quand on (ré)active
+});
+majBoutonSons();
 
 // Éditeur de position : liens d'accès, « Analyser cette position », « Annuler ».
 document.querySelectorAll("[data-editeur]").forEach((lien) => lien.addEventListener("click", (e) => {

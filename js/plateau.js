@@ -1,7 +1,8 @@
 // Vue d'une partie : échiquier, liste des coups, navigation, pendules.
 
 import { Chessground } from "../vendor/chessground.js";
-import { Chess, FEN_DEPART, jouerUci } from "./echecs.js";
+import { Chess, FEN_DEPART, cle, jouerUci } from "./echecs.js";
+import { sonDuCoup } from "./sons.js";
 import { menaces } from "./explication/faits.js";
 import { BROSSES } from "./review/fleches.js";
 
@@ -142,6 +143,7 @@ export function aller(ply) {
   etat.ply = Math.max(0, Math.min(coups.length, ply));
   const coup = coups[etat.ply - 1];
   const fen = coup ? coup.fen : fen_depart;
+  if (coup && fen !== etat.fenAffichee) sonDuCoup(coup.san); // seulement si la position change
   etat.fenAffichee = fen;
   cg.set({
     fen,
@@ -162,6 +164,7 @@ export function aller(ply) {
 
 /** Affiche une position hors de la partie (ligne de Stockfish), sans changer le coup courant. */
 export function montrerPosition(fen, uci = null, formes = []) {
+  if (uci && fen !== etat.fenAffichee) sonVers(etat.fenAffichee, uci, fen);
   etat.fenAffichee = fen;
   cg.set({
     fen,
@@ -171,6 +174,19 @@ export function montrerPosition(fen, uci = null, formes = []) {
   });
   definirFleches(formes);
   prevenirAffichage();
+}
+
+/**
+ * Son du coup `uci` qui mène à `fenApres`. Si on vient juste de la position d'avant, on connaît le
+ * coup exact (prise, roque…) ; sinon (saut de plusieurs coups dans une ligne), on se contente de
+ * ce que montre la position d'arrivée (échec, mat, ou un coup simple).
+ */
+function sonVers(fenAvant, uci, fenApres) {
+  const depuis = fenAvant ? new Chess(fenAvant) : null;
+  const coup = depuis ? jouerUci(depuis, uci) : null;
+  if (coup && cle(depuis.fen()) === cle(fenApres)) return sonDuCoup(coup.san);
+  const arrivee = new Chess(fenApres);
+  sonDuCoup(arrivee.isCheckmate() ? "#" : arrivee.inCheck() ? "+" : "-");
 }
 
 /** Réglages chessground pour que le camp au trait puisse jouer dans `fen`. */

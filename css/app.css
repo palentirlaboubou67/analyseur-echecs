@@ -137,6 +137,14 @@ textarea { width: 100%; resize: vertical; font-family: ui-monospace, Consolas, m
 .lien-menu.actif { color: #fff; background: rgba(255, 255, 255, 0.07); }
 .lien-menu.actif svg { stroke: var(--vert-survol); }
 
+/* Bouton des sons : en bas de la barre latérale */
+.bouton-sons { margin-top: auto; background: none; box-shadow: none; width: 100%; }
+.bouton-sons:hover:not(:disabled) { background: var(--bouton); }
+.bouton-sons:active:not(:disabled) { transform: none; box-shadow: none; }
+.bouton-sons .barre-muet { display: none; }
+.bouton-sons.muet .ondes { display: none; }
+.bouton-sons.muet .barre-muet { display: inline; }
+
 main { flex: 1; min-width: 0; }
 
 /* --- Vue d'analyse : échiquier + panneau ------------------------------------------------- */
@@ -659,6 +667,9 @@ cg-board square.move-dest:hover { background: rgba(20, 85, 30, 0.3); }
   .logo img { width: 30px; height: 30px; }
   .lien-menu { flex-direction: row; gap: 6px; padding: 8px 10px; font-size: 0.82rem; }
   .lien-menu svg { width: 20px; height: 20px; }
+  /* Téléphone : le bouton des sons se range à droite, en icône seule */
+  .bouton-sons { margin: 0 0 0 auto; width: auto; flex: none; padding: 8px; }
+  .bouton-sons span { display: none; }
 
   .vue-partie { flex-direction: column; align-items: stretch; gap: 10px; padding: 8px 0 16px; }
   .colonne-plateau { width: 100%; max-width: 640px; margin: 0 auto; padding: 0 8px; }
@@ -674,7 +685,9 @@ cg-board square.move-dest:hover { background: rgba(20, 85, 30, 0.3); }
   .reglages, .disposition { grid-template-columns: 1fr; }
 }
 @media (max-width: 480px) {
-  .lien-menu span { font-size: 0.78rem; }
+  .lien-menu span { font-size: 0.78rem; white-space: nowrap; }
+  /* Écran étroit : le texte des liens suffit, on garde l'icône seulement pour les sons. */
+  .lien-menu:not(.bouton-sons) svg { display: none; }
   .lien-menu { padding: 8px 6px; }
   .joueur { padding-left: 30px; }
   .barre-eval { width: 20px; }

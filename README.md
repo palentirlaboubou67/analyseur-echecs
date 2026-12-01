@@ -29,6 +29,9 @@ Site web (PC et téléphone) pour progresser aux échecs, en français, pour un 
   l'analyse (symboles !! ! ?! ? ??, évaluations `[%eval]`, meilleur coup), les pendules `[%clk]` et
   « Ma variante » entre parenthèses ; FEN de la position affichée ; image PNG de la position.
   Le PGN suit la norme (vérifié par chess.js) : il s'ouvre dans chess.com, Lichess, ChessBase…
+- **Sons** (bouton en bas de la barre latérale, en haut à droite sur téléphone) : coup, prise, roque,
+  échec, promotion, fin de partie, essai réussi, coup refusé à l'entraînement. Ils sont synthétisés
+  par le navigateur (Web Audio) : aucun fichier son, rien à télécharger, marche hors ligne.
 - **Charger** : PGN, **FEN** (position quelconque) ou « Nouvelle analyse » (échiquier libre), et parties chess.com.
 - **Éditeur de position** (`#/editeur`, depuis Charger ou « Modifier cette position » dans Analyse) :
   pièces à glisser depuis la réserve ou à poser au clic, outil Effacer, trait, roques, prise en passant,
@@ -88,6 +91,7 @@ Les parties et analyses sont gardées sur l'appareil (IndexedDB).
 | `js/vue-editeur.js`, `js/editeur/` | éditeur de position ; construction et vérification de la FEN |
 | `js/vue-explorateur.js`, `js/ouvertures/explorateur.js` | onglet Ouvertures : théorie et statistiques de mes parties |
 | `js/vue-export.js`, `js/export/` | fenêtre Exporter : écriture du PGN, image PNG de la position |
+| `js/sons.js` | sons synthétisés (Web Audio), réglage activé / coupé |
 | `js/explication/` | faits vérifiables (pièces en prise, fourchettes, clouages, bilan matériel) et phrases |
 | `js/ouvertures/` | base d'ouvertures, logique de l'entraînement (ouverture forcée, bot, coach) |
 | `js/importation/` | lecture PGN, API chess.com |

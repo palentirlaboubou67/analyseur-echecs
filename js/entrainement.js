@@ -7,6 +7,7 @@ import { Entrainement, NIVEAUX } from "./ouvertures/bot.js";
 import { moteur } from "./moteur/stockfish.js";
 import { CATEGORIES } from "./review/classification.js";
 import { BROSSES } from "./review/fleches.js";
+import { son, sonDuCoup } from "./sons.js";
 
 const $ = (sel) => document.querySelector(sel);
 const CLE_REGLAGES = "analyseur.entrainement";
@@ -25,6 +26,7 @@ let base = null;
 let ent = null;      // partie d'entraînement en cours (Entrainement)
 let cg = null;
 let occupe = false;  // le coach ou le bot réfléchit
+let nbCoupsSonores = 0; // coups déjà « entendus » : un son par nouveau coup
 let orientation = "white";
 
 // --- Préférences (confort seulement) ------------------------------------------------
@@ -109,6 +111,7 @@ $("#bouton-commencer-entrainement").addEventListener("click", () => {
 
 function commencer(cible, couleurBot, niveau) {
   ent = new Entrainement(base, cible, couleurBot, niveau);
+  nbCoupsSonores = ent.infos.length;
   orientation = couleurBot === "w" ? "black" : "white";
   $("#reglages-entrainement").hidden = true;
   $("#jeu-entrainement").hidden = false;
@@ -144,6 +147,11 @@ function destinations() {
 
 function afficherPlateau(fleches = []) {
   const dernier = ent.infos.at(-1);
+  // Son seulement quand un coup vient d'être joué (pas quand on réaffiche, ni quand on annule).
+  if (ent.infos.length > nbCoupsSonores && dernier) {
+    sonDuCoup(dernier.san, ent.terminee && !ent.partie.isCheckmate()); // nulle : carillon de fin aussi
+  }
+  nbCoupsSonores = ent.infos.length;
   const trait = ent.partie.turn() === "w" ? "white" : "black";
   const aMoi = !ent.auBot && !ent.terminee && !occupe;
   cg.set({
@@ -194,6 +202,7 @@ async function coupDuJoueur(orig, dest) {
   // L'ouverture est imposée : un autre coup est refusé, et le coach montre le bon.
   const verdict = ent.verifier(uci);
   if (!verdict.accepte) {
+    son("refus");
     afficherAvis({
       classe: "imprecision", titre: "Ce n'est pas la ligne de l'ouverture",
       phrases: [`Pour affronter la ${ent.cible.nom_fr}, il faut jouer ${verdict.attendu.san} ici (flèche verte). Rejoue !`,

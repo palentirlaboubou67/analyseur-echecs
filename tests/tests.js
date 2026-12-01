@@ -8,6 +8,7 @@ import { classerCoups } from "../js/moteur/analyse.js";
 import { flechesCoach } from "../js/review/fleches.js";
 import { coupsTheorie, indexerParties, pourcentages, statsPosition } from "../js/ouvertures/explorateur.js";
 import { ecrirePgn, nomFichier, texteEvalPgn, textePendule } from "../js/export/pgn.js";
+import { TYPES_DE_SONS, son, typeDeSon } from "../js/sons.js";
 import {
   PLACEMENT_DEPART, casesEnPassant, construireFen, lireFenEditeur, lirePlacement, problemePosition, roquesPossibles,
 } from "../js/editeur/position.js";
@@ -598,6 +599,15 @@ test("export PGN : évaluations, pendules, échappement, nom de fichier", () => 
   egal(lirePgn(ecrirePgn(p)).entetes.White, 'Le "Roi"');
   egal(nomFichier({ White: "Paul Morphy", Black: "Duke Karl / Count Isouard", Date: "1858.??.??" }, "pgn"), "Paul_Morphy-Duke_Karl_Count_Isouard-1858.pgn");
   egal(nomFichier({}, "png"), "partie.png");
+});
+
+// --- Sons ----------------------------------------------------------------------------------------
+
+test("sons : le bon son pour chaque coup", () => {
+  egal(["e4", "Nxe5", "exd5", "O-O", "O-O-O", "e8=Q", "exd8=Q+", "Qh5+", "Qxf7#", "O-O+", null].map(typeDeSon),
+    ["coup", "prise", "prise", "roque", "roque", "promotion", "echec", "echec", "echec", "echec", null]);
+  vrai(["coup", "prise", "roque", "echec", "promotion", "fin", "succes", "refus"].every((t) => TYPES_DE_SONS.includes(t)));
+  egal(son("inconnu"), false, "type inconnu : rien ne se passe");
 });
 
 // --- Lancement --------------------------------------------------------------------------------
