@@ -13,6 +13,7 @@ import { Chess, jouerUci } from "./echecs.js";
 import { BONNES_CATEGORIES, CATEGORIES } from "./review/classification.js";
 import { momentsCles, niveauEstime, resumeDeroule } from "./review/bilan.js";
 import { jugerCoup } from "./review/juger.js";
+import { COULEURS_COACH, LIBELLES_COACH, flechesCoach } from "./review/fleches.js";
 import { estTerminee } from "./moteur/analyse.js";
 import { moteur } from "./moteur/stockfish.js";
 import { memoriserLignes, ouvrirLigne } from "./vue-ligne.js";
@@ -20,13 +21,12 @@ import { memoriserLignes, ouvrirLigne } from "./vue-ligne.js";
 const $ = (sel) => document.querySelector(sel);
 const CLE_REGLAGE = "analyseur.reglage";
 const CLE_SUIVANT = "analyseur.suivant";
+const CLE_FLECHES = "analyseur.fleches";
 const REGLAGES = ["profonde", "normale", "rapide"]; // du plus précis au moins précis
 const NS_SVG = "http://www.w3.org/2000/svg";
 const L_GRAPHIQUE = 560, H_GRAPHIQUE = 110;
 // Catégories signalées par un symbole dans la liste des coups et un point sur le graphique.
 const SIGNALEES = new Set(["brillant", "tresbon", "imprecision", "erreur", "manquee", "gaffe"]);
-// Coups sans flèche « il fallait jouer » (le meilleur coup a été joué, ou c'est de la théorie).
-const SANS_CORRECTION = new Set(["brillant", "tresbon", "meilleur", "livre"]);
 // Coups qu'on peut « réessayer ».
 const A_REESSAYER = new Set(["imprecision", "erreur", "manquee", "gaffe"]);
 // Un essai est réussi s'il est au moins excellent (≤ 2 % de chances perdues).
@@ -135,6 +135,8 @@ function reinitialiser() {
   $("#revue-coach").hidden = true;
   $("#graphique").setAttribute("hidden", ""); // un <svg> n'a pas de propriété .hidden
   $("#carte-coup").replaceChildren();
+  $("#legende-fleches").replaceChildren();
+  $("#legende-fleches").hidden = true;
   $("#badge-coup").hidden = true;
   document.querySelectorAll("#liste-coups .coup").forEach((el) => {
     delete el.dataset.classe;
@@ -305,6 +307,12 @@ $("#option-suivant").addEventListener("change", (e) => {
   majPosition(etatPlateau());
 });
 $("#reglage-analyse").value = lire(CLE_REGLAGE, "normale");
+$("#fleches-revue").value = lire(CLE_FLECHES, "tout");
+if (!$("#fleches-revue").value) $("#fleches-revue").value = "tout"; // valeur enregistrée inconnue
+$("#fleches-revue").addEventListener("change", (e) => {
+  ecrire(CLE_FLECHES, e.target.value);
+  majPosition(etatPlateau());
+});
 $("#bouton-analyser").addEventListener("click", lancer);
 
 function majPosition(etat) {
@@ -323,14 +331,23 @@ function majPosition(etat) {
   const infoCoup = analyse.coups[ply - 1];
   majBarre(position, etat.orientation);
 
-  const formes = [];
-  if (infoCoup?.meilleur && !SANS_CORRECTION.has(infoCoup.classification) && infoCoup.meilleur.uci !== coupJoue.uci) {
-    formes.push(fleche(infoCoup.meilleur.uci, "green")); // ce qu'il fallait jouer à la place
+  // Flèches du coach (vert, orange, rouge, bleu), selon le réglage choisi.
+  const reglage = $("#fleches-revue").value;
+  let coach = [];
+  if (coupJoue && reglage !== "aucune") {
+    const fenAvant = ply > 1 ? partie.coups[ply - 2].fen : partie.fen_depart;
+    coach = flechesCoach({
+      fenAvant, uci: coupJoue.uci, classification: infoCoup.classification,
+      meilleur: infoCoup.meilleur, lignesApres: position.lignes,
+    }).filter((f) => reglage === "tout" || (reglage === "meilleur" ? f.role === "meilleur" : f.role !== "meilleur"));
   }
-  if ($("#option-suivant").checked && position.lignes[0]) {
-    formes.push(fleche(position.lignes[0].uci[0], "blue")); // meilleur coup dans la position affichée
+  const formes = coach.map(({ orig, dest, role }) => ({ orig, dest, brush: COULEURS_COACH[role] }));
+  const suivant = position.lignes[0]?.uci[0];
+  if ($("#option-suivant").checked && suivant && !formes.some((f) => f.orig === suivant.slice(0, 2) && f.dest === suivant.slice(2, 4))) {
+    formes.push(fleche(suivant, "blue")); // meilleur coup dans la position affichée
   }
   definirFleches(formes);
+  afficherLegende(coach);
 
   placerBadge(coupJoue, infoCoup, etat.orientation);
   const xCurseur = (ply * L_GRAPHIQUE) / (analyse.positions.length - 1);
@@ -338,6 +355,18 @@ function majPosition(etat) {
   $("#curseur-graphique")?.setAttribute("x2", xCurseur);
   majNavigationMoments(ply);
   afficherDetailCoup(etat, coupJoue, infoCoup);
+}
+
+/** Légende des couleurs réellement présentes sur l'échiquier. */
+function afficherLegende(coach) {
+  const roles = ["meilleur", "idee", "danger", "reponse"].filter((r) => coach.some((f) => f.role === r));
+  const legende = $("#legende-fleches");
+  legende.replaceChildren(...roles.map((r) => {
+    const li = el("li", `legende-${r}`);
+    li.append(el("span", "pastille-fleche"), document.createTextNode(LIBELLES_COACH[r]));
+    return li;
+  }));
+  legende.hidden = !roles.length;
 }
 
 function majNavigationMoments(ply) {

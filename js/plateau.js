@@ -3,6 +3,7 @@
 import { Chessground } from "../vendor/chessground.js";
 import { Chess, FEN_DEPART } from "./echecs.js";
 import { menaces } from "./explication/faits.js";
+import { BROSSES } from "./review/fleches.js";
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -84,6 +85,7 @@ export function afficherPartie(donnees, pseudo) {
       movable: { free: false, showDests: true, events: { after: coupALaMain } },
       premovable: { enabled: false },
       draggable: { showGhost: true },
+      drawable: { brushes: BROSSES },
     });
     window.addEventListener("resize", () => cg.redrawAll());
   }

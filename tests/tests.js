@@ -5,6 +5,7 @@ import { gainBlancs, gainPour, precisionCoup, precisionPartie } from "../js/revi
 import { classer, estReaction, estSacrifice } from "../js/review/classification.js";
 import { momentsCles, niveauEstime, resumeDeroule } from "../js/review/bilan.js";
 import { classerCoups } from "../js/moteur/analyse.js";
+import { flechesCoach } from "../js/review/fleches.js";
 import {
   PLACEMENT_DEPART, casesEnPassant, construireFen, lireFenEditeur, lirePlacement, problemePosition, roquesPossibles,
 } from "../js/editeur/position.js";
@@ -469,6 +470,29 @@ test("éditeur : positions impossibles refusées en français", () => {
   egal(problemePosition("4k3/8/8/8/8/8/4R3/4K3 b - - 0 1"), null, "échec au camp qui a le trait : normal");
   egal(problemePosition("8/8/8/8/8/8/3k4/4K3 w - - 0 1"), "Le roi noir est en échec alors que c'est aux Blancs de jouer : position impossible.", "rois collés");
   egal(problemePosition("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1"), null, "pat : position valide");
+});
+
+// --- Flèches du coach ----------------------------------------------------------------------------
+
+const formesTriees = (formes) => formes.map((f) => `${f.role}:${f.orig}${f.dest ? `-${f.dest}` : ""}`).sort();
+
+test("flèches du coach : idée d'un bon coup (fourchette, mat) et réponse adverse", () => {
+  const fen = "r3k3/8/8/1N6/8/8/8/4K3 w - - 0 1";
+  const fenApres = apres(fen, "b5c7");
+  egal(formesTriees(flechesCoach({ fenAvant: fen, uci: "b5c7", classification: "meilleur", meilleur: { uci: "b5c7" },
+    lignesApres: [ligne(fenApres, ["e8d7"], cp(500))] })), ["idee:c7-a8", "idee:c7-e8", "reponse:e8-d7"]);
+  egal(formesTriees(flechesCoach({ fenAvant: "6k1/5ppp/8/8/8/8/8/3R2K1 w - - 0 1", uci: "d1d8", classification: "meilleur" })),
+    ["idee:g8"], "mat : le roi maté est entouré, pas de réponse");
+});
+
+test("flèches du coach : erreur (meilleur coup, punition, pièce en prise)", () => {
+  const fen = "r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3";
+  egal(formesTriees(flechesCoach({ fenAvant: fen, uci: "g8f6", classification: "gaffe", meilleur: { uci: "g7g6" },
+    lignesApres: [ligne(apres(fen, "g8f6"), ["h5f7"], mat(1))] })), ["danger:h5-f7", "meilleur:g7-g6"]);
+  const fen2 = "4k3/4r3/8/8/8/8/8/3NK3 w - - 0 1";
+  egal(formesTriees(flechesCoach({ fenAvant: fen2, uci: "d1e3", classification: "erreur", meilleur: { uci: "d1c3" },
+    lignesApres: [ligne(apres(fen2, "d1e3"), ["e7e3"], cp(-500))] })), ["danger:e3", "danger:e7-e3", "meilleur:d1-c3"]);
+  egal(flechesCoach({ fenAvant: FEN_DEPART, uci: "e2e5", classification: "gaffe" }), [], "coup illégal");
 });
 
 // --- Lancement --------------------------------------------------------------------------------

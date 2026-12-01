@@ -383,6 +383,16 @@ cg-board square.move-dest:hover { background: rgba(20, 85, 30, 0.3); }
 .nav-moments { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
 .actions-ligne { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Flèches du coach : légende (mêmes couleurs que BROSSES dans js/review/fleches.js) */
+.bloc-fleches { display: flex; flex-direction: column; gap: 8px; background: var(--bloc); border-radius: var(--rayon); padding: 10px 12px; }
+.legende-fleches { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.84rem; }
+.legende-fleches li { display: inline-flex; align-items: center; gap: 6px; }
+.pastille-fleche { width: 18px; height: 6px; border-radius: 3px; background: var(--f); flex: none; }
+.legende-meilleur { --f: #5fa83a; }
+.legende-idee { --f: #f29b1d; }
+.legende-danger { --f: #e0473a; }
+.legende-reponse { --f: #3d8fdc; }
 .bouton-ligne { padding: 8px 12px; font-size: 0.86rem; }
 .bouton-ligne.mat { background: var(--c-gaffe); color: #fff; box-shadow: 0 3px 0 #8f2420; }
 

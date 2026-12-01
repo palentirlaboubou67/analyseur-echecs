@@ -13,6 +13,10 @@ Site web (PC et téléphone) pour progresser aux échecs, en français, pour un 
   le coach juge l'essai avec Stockfish.
 - Nouvelle catégorie **« Très bon coup »** : le meilleur coup était le seul bon (le 2e choix de Stockfish
   faisait perdre au moins 15 % de chances), hors reprises et pièces simplement mises à l'abri.
+- **Flèches du coach** dans la revue, avec légende : vert = meilleur coup à jouer à la place,
+  orange = idée du coup (fourchette, clouage, découverte, prise gratuite, échec, mat),
+  rouge = danger créé par une erreur (la réponse qui la punit, les pièces laissées en prise),
+  bleu = réponse probable de l'adversaire. Réglage : coach + meilleur coup / coach / meilleur coup / aucune.
 - **Analyse** : Stockfish en direct sur la position affichée (partie, variante ou ligne), 1 à 5 lignes,
   1 à 10 s par position, flèche du meilleur coup, **menaces** en flèches rouges.
 - **Charger** : PGN, **FEN** (position quelconque) ou « Nouvelle analyse » (échiquier libre), et parties chess.com.

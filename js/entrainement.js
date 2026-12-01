@@ -6,6 +6,7 @@ import { baseOuvertures } from "./ouvertures/base.js";
 import { Entrainement, NIVEAUX } from "./ouvertures/bot.js";
 import { moteur } from "./moteur/stockfish.js";
 import { CATEGORIES } from "./review/classification.js";
+import { BROSSES } from "./review/fleches.js";
 
 const $ = (sel) => document.querySelector(sel);
 const CLE_REGLAGES = "analyseur.entrainement";
@@ -123,7 +124,7 @@ function commencer(cible, couleurBot, niveau) {
       animation: { duration: 200 },
       movable: { free: false, showDests: true, events: { after: coupDuJoueur } },
       premovable: { enabled: false },
-      drawable: { enabled: true },
+      drawable: { enabled: true, brushes: BROSSES },
     });
     window.addEventListener("resize", () => cg.redrawAll());
   }

@@ -72,7 +72,9 @@ Légende : ✅ déjà dans la V2 · 🟡 en partie · ❌ manque
 Deuxième lot : **éditeur de position** (réserve de pièces, trait, roques, prise en passant, FEN,
 positions impossibles refusées).
 
-Reste à faire (par ordre d'utilité) : flèches orange/bleues du coach,
+Troisième lot : **flèches du coach** en 4 couleurs (vert, orange, rouge, bleu) avec légende et réglage.
+
+Reste à faire (par ordre d'utilité) :
 explorateur d'ouvertures, export / partage PGN, sons, temps passé par coup, lecture à voix haute.
 
 ## 5. Priorités proposées au départ
