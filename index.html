@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Analyseur d'échecs</title>
-  <meta name="description" content="Revois tes parties chess.com avec Stockfish et entraîne-toi aux ouvertures, avec des explications en français.">
-  <meta name="theme-color" content="#b8c8d4" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0d131d" media="(prefers-color-scheme: dark)">
+  <meta name="description" content="Revue de parties et analyse Stockfish dans le navigateur, avec un coach qui explique chaque coup en français.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#262421">
   <link rel="preload" href="polices/outfit-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icones/icone.svg" type="image/svg+xml">
@@ -18,177 +18,210 @@
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
- <div class="page">
-  <header class="entete">
-    <a href="#/" class="logo"><img src="icones/icone.svg" alt="" width="34" height="34"><span>Analyseur<em>d'échecs</em></span></a>
-    <nav class="menu">
-      <a href="#/" data-menu="parties">Mes parties</a>
-      <a href="#/entrainement" data-menu="entrainement">Entraînement</a>
-    </nav>
-    <a href="#/entrainement" class="pilule marine appel">M'entraîner</a>
-  </header>
+ <div class="app">
+  <!-- Barre latérale (en haut sur téléphone) -->
+  <nav class="laterale" aria-label="Menu principal">
+    <a href="#/" class="logo" title="Analyseur d'échecs"><img src="icones/icone.svg" alt="Analyseur d'échecs" width="36" height="36"></a>
+    <a href="#/analyse" class="lien-menu" data-menu="analyse">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21M7.5 11l2 2 3.5-4"/></svg>
+      <span>Analyse</span>
+    </a>
+    <a href="#/parties" class="lien-menu" data-menu="parties">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>
+      <span>Mes parties</span>
+    </a>
+    <a href="#/entrainement" class="lien-menu" data-menu="entrainement">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 20h10M8.5 20c0-3 1.5-4.5 1.5-7.5L7 10.5l3.5-6.5 2.5 1.5 3 0.5c1.5 1.5 1.5 4 0.5 6l-1 2c-.5 1.5 0 3.5.5 6"/></svg>
+      <span>Entraînement</span>
+    </a>
+  </nav>
 
   <main>
-    <!-- Accueil : import des parties -->
-    <div id="vue-accueil">
-      <section class="hero">
-        <div class="hero-sol" aria-hidden="true"></div>
-        <img class="hero-piece" src="icones/cavalier.svg" alt="" aria-hidden="true">
-        <div class="hero-contenu">
-          <h1 class="hero-titre">ÉCHECS<span>coach</span></h1>
-          <p>Revois tes parties chess.com avec Stockfish et entraîne-toi aux ouvertures,
-            avec un coach qui t'explique chaque coup en français.</p>
-          <div class="hero-boutons">
-            <a class="pilule blanche" href="#/entrainement">M'entraîner</a>
-            <a class="pilule contour" href="#mes-parties">Revoir mes parties</a>
+    <!-- Échiquier d'analyse et revue de partie -->
+    <section id="vue-partie" class="vue-partie">
+      <div class="colonne-plateau">
+        <div class="joueur" id="joueur-haut"><span class="nom"></span><span class="pendule"></span></div>
+        <div class="plateau-et-barre">
+          <div id="barre-eval" class="barre-eval" title="Évaluation de Stockfish">
+            <div class="part-bas"></div>
+            <span class="valeur"></span>
+          </div>
+          <div class="plateau-conteneur">
+            <div id="plateau" class="plateau"></div>
+            <div id="badge-coup" class="badge-coup" hidden></div>
           </div>
         </div>
-      </section>
-
-      <section class="pourquoi">
-        <div class="pourquoi-texte">
-          <h2>Progresser en comprenant tes coups, pas en enchaînant les parties</h2>
-          <p class="doux">Le bot te fait répéter tes ouvertures, le coach te dit après chaque coup
-            si c'était bien et pourquoi, et la revue te montre où tes parties ont basculé.</p>
-          <div class="chiffres">
-            <div><span class="rond"><svg viewBox="0 0 24 24"><path d="M4 19V5m0 14h16M8 15l3-4 3 2 5-6"/></svg></span>
-              <strong>3&nbsp;865</strong><small>lignes d'ouvertures</small></div>
-            <div><span class="rond"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 1v4m6-4v4M9 19v4m6-4v4M1 9h4m-4 6h4m14-6h4m-4 6h4"/></svg></span>
-              <strong>Stockfish&nbsp;19</strong><small>dans ton navigateur</small></div>
-            <div><span class="rond"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
-              <strong>Gratuit</strong><small>sans compte, hors ligne</small></div>
-          </div>
+        <div class="joueur" id="joueur-bas"><span class="nom"></span><span class="pendule"></span></div>
+        <!-- Navigation sous l'échiquier : seulement sur téléphone -->
+        <div class="navigation nav-mobile">
+          <button data-nav="debut" title="Début" aria-label="Début">⏮</button>
+          <button data-nav="precedent" title="Coup précédent" aria-label="Coup précédent">◀</button>
+          <button data-nav="suivant" title="Coup suivant" aria-label="Coup suivant">▶</button>
+          <button data-nav="fin" title="Fin" aria-label="Fin">⏭</button>
+          <button data-nav="retourner" title="Retourner l'échiquier" aria-label="Retourner l'échiquier">⇅</button>
         </div>
-        <div class="atouts">
-          <a class="atout" href="#/entrainement">
-            <span class="tuile"><img src="icones/cavalier.svg" alt=""></span>
-            <span><strong>Le bot joue ton ouverture</strong>
-              <small>Italienne, Sicilienne, Londres… il la joue forcément, pour que tu la répètes jusqu'à la connaître.</small></span>
-          </a>
-          <a class="atout" href="#/entrainement">
-            <span class="tuile"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg></span>
-            <span><strong>Un coach après chaque coup</strong>
-              <small>Bien ou pas bien, le meilleur coup avec une flèche, et pourquoi, à ton niveau.</small></span>
-          </a>
-          <a class="atout" href="#mes-parties">
-            <span class="tuile"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5M8.5 11.5l2 2 3.5-4"/></svg></span>
-            <span><strong>La revue de tes parties</strong>
-              <small>Précision, erreurs et occasions manquées, coup par coup, depuis chess.com.</small></span>
-          </a>
-        </div>
-      </section>
-
-      <section class="panneau" id="mes-parties">
-        <div class="panneau-entete">
-          <h2>Mes parties</h2>
-          <p class="doux">Ton pseudo chess.com suffit (pas de mot de passe). Tu peux aussi coller le PGN d'une partie jouée ailleurs.</p>
-        </div>
-        <div class="accueil">
-      <div class="carte">
-        <h2>Mes parties chess.com</h2>
-        <form id="form-pseudo" class="ligne-form">
-          <input id="pseudo" type="text" placeholder="Ton pseudo chess.com" autocomplete="username" autocapitalize="none" spellcheck="false" required>
-          <button type="submit">Charger</button>
-        </form>
-        <div class="filtres">
-          <label>Cadence
-            <select id="filtre-cadence">
-              <option value="">Toutes</option>
-              <option value="bullet">Bullet</option>
-              <option value="blitz">Blitz</option>
-              <option value="rapid">Rapide</option>
-              <option value="daily">Quotidienne</option>
-            </select>
-          </label>
-          <label>Résultat
-            <select id="filtre-resultat">
-              <option value="">Tous</option>
-              <option value="victoire">Victoires</option>
-              <option value="defaite">Défaites</option>
-              <option value="nulle">Nulles</option>
-            </select>
-          </label>
-        </div>
-        <p id="etat-liste" class="etat"></p>
-        <ul id="liste-parties" class="liste-parties"></ul>
-        <button id="bouton-plus" class="secondaire" hidden>Afficher plus de parties</button>
       </div>
 
-      <div class="carte">
-        <h2>Coller un PGN</h2>
-        <textarea id="texte-pgn" rows="8" spellcheck="false" placeholder="[Event &quot;...&quot;]&#10;1. e4 e5 2. Nf3 Nc6 ..."></textarea>
-        <button id="bouton-pgn">Afficher la partie</button>
-        <p id="etat-pgn" class="etat"></p>
-      </div>
+      <aside id="panneau" class="panneau" data-onglet="" data-mode="bilan">
+        <div class="titre-panneau">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21M7.5 11l2 2 3.5-4"/></svg>
+          <h2>Analyse</h2>
         </div>
-      </section>
-    </div>
+        <div class="onglets" role="tablist">
+          <button role="tab" data-onglet-bouton="revue" aria-selected="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h16M8 15l3-4 3 2 5-6"/></svg>Revue
+          </button>
+          <button role="tab" data-onglet-bouton="analyse" aria-selected="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 1v4m6-4v4M9 19v4m6-4v4M1 9h4m-4 6h4m14-6h4m-4 6h4"/></svg>Analyse
+          </button>
+          <button role="tab" data-onglet-bouton="charger" aria-selected="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 17v3h16v-3"/></svg>Charger
+          </button>
+        </div>
 
-    <!-- Vue d'une partie -->
-    <section id="vue-partie" hidden>
-      <a href="#/" class="retour pilule contour-sombre">← Mes parties</a>
-      <div class="disposition">
-        <div class="colonne-plateau">
-          <div class="joueur" id="joueur-haut"><span class="nom"></span><span class="pendule"></span></div>
-          <div class="plateau-et-barre">
-            <div id="barre-eval" class="barre-eval" title="Évaluation de Stockfish">
-              <div class="part-bas"></div>
-              <span class="valeur"></span>
-            </div>
-            <div class="plateau-conteneur">
-              <div id="plateau" class="plateau"></div>
-              <div id="badge-coup" class="badge-coup" hidden></div>
-            </div>
-          </div>
-          <div class="joueur" id="joueur-bas"><span class="nom"></span><span class="pendule"></span></div>
-          <div class="navigation">
-            <button data-nav="debut" title="Début (Origine)">⏮</button>
-            <button data-nav="precedent" title="Coup précédent (←)">◀</button>
-            <button data-nav="suivant" title="Coup suivant (→)">▶</button>
-            <button data-nav="fin" title="Fin (Fin)">⏭</button>
-            <button data-nav="retourner" title="Retourner l'échiquier (F)">⇅</button>
-          </div>
-          <p class="astuce doux">Astuce : déplace une pièce pour essayer ton propre coup, Stockfish et le coach te répondent.</p>
-          <svg id="graphique" class="graphique" hidden
-               aria-label="Graphique d'évaluation : cliquer pour aller à un coup"></svg>
-        </div>
-        <aside class="colonne-infos">
-          <div class="carte carte-ligne" id="carte-ligne" hidden aria-live="polite"></div>
-          <div class="carte" id="infos-partie"></div>
-          <div class="carte" id="carte-analyse">
-            <div class="entete-analyse">
-              <h3>Analyse Stockfish</h3>
-              <div class="commandes-analyse">
-                <select id="reglage-analyse" title="Profondeur d'analyse">
-                  <option value="rapide">Rapide</option>
-                  <option value="normale" selected>Normale</option>
-                  <option value="profonde">Profonde</option>
+        <div class="corps-panneau">
+          <!-- Variante ou ligne de Stockfish en cours (vue-ligne.js) : visible dans tous les onglets -->
+          <div class="carte-ligne" id="carte-ligne" hidden aria-live="polite"></div>
+
+          <!-- Onglet Revue -->
+          <div id="onglet-revue" class="onglet" data-contenu="revue" hidden>
+            <p id="revue-vide" class="vide" hidden>Pas de partie à passer en revue. Charge une partie
+              (onglet <strong>Charger</strong>) ou joue librement sur l'échiquier (onglet <strong>Analyse</strong>).</p>
+
+            <svg id="graphique" class="graphique" hidden role="img"
+                 aria-label="Graphique d'évaluation : cliquer pour aller à un coup"></svg>
+
+            <div id="revue-bilan" hidden>
+              <div id="resume-coach" class="bulle-coach resume"></div>
+              <div id="resume-analyse"></div>
+              <div id="compteurs"></div>
+              <label class="option-ligne">Moments clés de
+                <select id="camp-moments">
+                  <option value="">les deux joueurs</option>
+                  <option value="blancs">les Blancs</option>
+                  <option value="noirs">les Noirs</option>
                 </select>
-                <button id="bouton-analyser">Analyser</button>
+              </label>
+              <button id="bouton-commencer" class="principal large">Commencer la revue</button>
+            </div>
+
+            <div id="revue-coach" hidden>
+              <div class="barre-coach">
+                <button id="retour-bilan" class="lien">← Bilan</button>
+                <span id="compteur-moments" class="doux"></span>
+              </div>
+              <div id="carte-coup" class="carte-coup" aria-live="polite"></div>
+              <div class="nav-moments">
+                <button id="moment-precedent" class="secondaire">◀ Moment précédent</button>
+                <button id="moment-suivant" class="principal">Moment suivant ▶</button>
               </div>
             </div>
-            <div id="progression-analyse" class="progression" hidden><div class="barre"></div><span></span></div>
-            <p id="etat-analyse" class="etat"></p>
-            <div id="resume-analyse"></div>
-          </div>
-          <div class="carte" id="carte-coup" hidden></div>
-          <div class="carte">
-            <div class="entete-analyse">
-              <h3>Coups</h3>
-              <label class="option"><input type="checkbox" id="option-suivant"> Montrer le meilleur coup à jouer</label>
+
+            <div id="revue-lancement" class="lancement">
+              <div class="ligne-reglage">
+                <label>Précision de Stockfish
+                  <select id="reglage-analyse">
+                    <option value="rapide">Rapide</option>
+                    <option value="normale" selected>Normale</option>
+                    <option value="profonde">Profonde</option>
+                  </select>
+                </label>
+                <button id="bouton-analyser" class="principal">Lancer la revue</button>
+              </div>
+              <div id="progression-analyse" class="progression" hidden><div class="barre"></div><span></span></div>
+              <p id="etat-analyse" class="etat"></p>
             </div>
+          </div>
+
+          <!-- Onglet Analyse : Stockfish en direct -->
+          <div id="onglet-analyse" class="onglet" data-contenu="analyse" hidden>
+            <div class="entete-moteur">
+              <label class="interrupteur"><input type="checkbox" id="moteur-actif" checked><span></span>Stockfish</label>
+              <span id="profondeur-direct" class="doux"></span>
+            </div>
+            <div id="lignes-direct" class="lignes-direct"></div>
+            <details class="reglages-moteur">
+              <summary>Réglages</summary>
+              <label>Lignes
+                <select id="moteur-lignes">
+                  <option value="1">1</option><option value="2">2</option><option value="3" selected>3</option>
+                  <option value="4">4</option><option value="5">5</option>
+                </select>
+              </label>
+              <label>Temps par position
+                <select id="moteur-temps">
+                  <option value="1000">1 s</option><option value="2000" selected>2 s</option>
+                  <option value="5000">5 s</option><option value="10000">10 s</option>
+                </select>
+              </label>
+              <label class="option"><input type="checkbox" id="option-suivant"> Flèche du meilleur coup</label>
+              <label class="option"><input type="checkbox" id="option-menaces"> Afficher les menaces (flèches rouges)</label>
+            </details>
+            <div id="infos-partie" class="infos-partie"></div>
+          </div>
+
+          <!-- Liste des coups : onglet Analyse, et revue coup par coup -->
+          <div class="bloc-coups">
             <div id="liste-coups" class="liste-coups"></div>
+            <p class="astuce doux">Déplace une pièce pour essayer ton propre coup : Stockfish et le coach te répondent.</p>
           </div>
-          <div class="carte" id="carte-compteurs" hidden>
-            <h3>Bilan des coups</h3>
-            <div id="compteurs"></div>
+
+          <!-- Onglet Charger -->
+          <div id="onglet-charger" class="onglet" data-contenu="charger" hidden>
+            <div class="bloc">
+              <h3>Coller un PGN ou une FEN</h3>
+              <textarea id="texte-pgn" rows="6" spellcheck="false" placeholder="1. e4 e5 2. Nf3 Nc6 …   ou   rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"></textarea>
+              <div class="boutons">
+                <button id="bouton-pgn" class="principal">Charger</button>
+                <button id="bouton-nouvelle-analyse" class="secondaire">Nouvelle analyse (échiquier vide)</button>
+              </div>
+              <p id="etat-pgn" class="etat"></p>
+            </div>
+            <div class="bloc">
+              <h3>Mes parties chess.com</h3>
+              <p class="doux">Ton pseudo suffit (API publique, pas de mot de passe).</p>
+              <form id="form-pseudo" class="ligne-form">
+                <input id="pseudo" type="text" placeholder="Ton pseudo chess.com" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+                <button type="submit" class="principal">Voir</button>
+              </form>
+              <div class="filtres">
+                <label>Cadence
+                  <select id="filtre-cadence">
+                    <option value="">Toutes</option>
+                    <option value="bullet">Bullet</option>
+                    <option value="blitz">Blitz</option>
+                    <option value="rapid">Rapide</option>
+                    <option value="daily">Quotidienne</option>
+                  </select>
+                </label>
+                <label>Résultat
+                  <select id="filtre-resultat">
+                    <option value="">Tous</option>
+                    <option value="victoire">Victoires</option>
+                    <option value="defaite">Défaites</option>
+                    <option value="nulle">Nulles</option>
+                  </select>
+                </label>
+              </div>
+              <p id="etat-liste" class="etat"></p>
+              <ul id="liste-parties" class="liste-parties"></ul>
+              <button id="bouton-plus" class="secondaire large" hidden>Afficher plus de parties</button>
+            </div>
           </div>
-        </aside>
-      </div>
+        </div>
+
+        <div class="navigation nav-panneau">
+          <button data-nav="debut" title="Début (Origine)" aria-label="Début">⏮</button>
+          <button data-nav="precedent" title="Coup précédent (←)" aria-label="Coup précédent">◀</button>
+          <button data-nav="suivant" title="Coup suivant (→)" aria-label="Coup suivant">▶</button>
+          <button data-nav="fin" title="Fin (Fin)" aria-label="Fin">⏭</button>
+          <button data-nav="retourner" title="Retourner l'échiquier (F)" aria-label="Retourner l'échiquier">⇅</button>
+        </div>
+      </aside>
     </section>
 
     <!-- Entraînement : affronter une ouverture, avec un coach après chaque coup -->
-    <section id="vue-entrainement" hidden>
+    <section id="vue-entrainement" class="vue-entrainement" hidden>
       <div id="reglages-entrainement" class="reglages">
        <div class="carte-ardoise">
         <h2>Affronter une ouverture</h2>
@@ -219,7 +252,7 @@
           <label>Niveau du bot (quand la théorie s'arrête)
             <select id="niveau-bot"></select>
           </label>
-          <button id="bouton-commencer">Commencer la partie</button>
+          <button id="bouton-commencer-entrainement" class="principal">Commencer la partie</button>
           <p id="etat-reglages" class="etat"></p>
         </div>
        </div>
@@ -249,7 +282,7 @@
           <div class="carte">
             <h3>Ton bilan</h3>
             <div id="bilan-entrainement" class="bilan"></div>
-            <button id="bouton-analyser-partie" class="secondaire" disabled>Analyser toute la partie</button>
+            <button id="bouton-analyser-partie" class="secondaire large" disabled>Analyser toute la partie</button>
           </div>
           <div class="carte">
             <h3>Coups</h3>

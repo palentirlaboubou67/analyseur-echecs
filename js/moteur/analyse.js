@@ -1,7 +1,7 @@
 // Analyse d'une partie complète avec Stockfish, puis classification de chaque coup.
 
 import { Chess } from "../echecs.js";
-import { CATEGORIES, classer, estSacrifice } from "../review/classification.js";
+import { CATEGORIES, classer, estReaction, estSacrifice } from "../review/classification.js";
 import { gainBlancs, gainPour, precisionCoup, precisionPartie } from "../review/probabilites.js";
 import { moteur } from "./stockfish.js";
 
@@ -41,8 +41,15 @@ export function classerCoups(partie, positions) {
     if (estMeilleur || coupUnique) gainApres = gainAvant;
     else if (ligneJouee) gainApres = gainPour(ligneJouee.eval, coup.couleur);
 
+    // Écart entre le meilleur coup et le 2e (même recherche) : sert à repérer les « très bons coups ».
+    const seconde = avant.lignes[1] ?? null;
+    const ecartSecond = estMeilleur && seconde
+      ? Math.max(0, gainPour(meilleure.eval, coup.couleur) - gainPour(seconde.eval, coup.couleur))
+      : 0;
+
     const classification = classer(gainAvant, gainApres, {
-      estMeilleur, coupUnique,
+      estMeilleur, coupUnique, ecartSecond,
+      reaction: estMeilleur && estReaction(fens[k], coup.uci, partie.coups[k - 1]?.uci ?? null),
       sacrifice: estSacrifice(fens[k], coup.uci),
       erreurAdverseAvant: k > 0 && ["erreur", "gaffe"].includes(coups[k - 1].classification),
     });

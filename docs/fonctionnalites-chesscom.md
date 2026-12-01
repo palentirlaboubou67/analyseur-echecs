@@ -60,7 +60,19 @@ Légende : ✅ déjà dans la V2 · 🟡 en partie · ❌ manque
 - Entraînement d'ouverture où le bot joue **forcément** la ligne choisie, avec coach à chaque coup.
 - Tout fonctionne **hors ligne** (sauf l'import du pseudo chess.com) et sans compte.
 
-## 4. Priorités proposées pour la V2
+## 4. Fait dans le premier lot de la V2 (2026-12-01)
+
+- Nouvelle interface : barre latérale, échiquier au centre, panneau à onglets Revue / Analyse / Charger.
+- Revue : phrase de résumé, niveau estimé (≈ Elo de la partie, relatif à l'Elo du joueur s'il est connu),
+  moments clés (pour un joueur ou les deux), revue coup par coup, **Réessayer** sur chaque erreur.
+- Catégorie **Très bon coup**.
+- Analyse en direct : 1 à 5 lignes, temps réglable, profondeur affichée, flèche du meilleur coup, **menaces**.
+- Chargement d'une **FEN** et échiquier d'analyse libre.
+
+Reste à faire (par ordre d'utilité) : éditeur de position, flèches orange/bleues du coach,
+explorateur d'ouvertures, export / partage PGN, sons, temps passé par coup, lecture à voix haute.
+
+## 5. Priorités proposées au départ
 
 Pour un joueur d'environ 800 Elo, du plus utile au moins utile :
 

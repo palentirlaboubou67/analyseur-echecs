@@ -1,9 +1,20 @@
-// Affichage de l'analyse Stockfish : barre d'évaluation, flèches, classification des coups,
-// graphique, résumé de précision et détail du coup courant.
+// Onglet « Revue » (bilan de partie) :
+//  - lancement de l'analyse Stockfish de toute la partie, avec progression ;
+//  - bilan : phrase du coach, graphique, précision et niveau estimé de chaque joueur, compteurs ;
+//  - revue coup par coup : bulle du coach pour le coup affiché, navigation par moments clés,
+//    « Voir la ligne » et « Réessayer » (rejouer la position pour trouver un meilleur coup).
+// Gère aussi ce qui dépend de l'analyse sur l'échiquier : barre d'évaluation, flèches, badge du coup.
 
 import * as api from "./api.js";
-import { aller, definirFleches, etatPlateau, surChangementPosition, surNouvellePartie } from "./plateau.js";
-import { CATEGORIES } from "./review/classification.js";
+import {
+  aller, capterCoups, definirFleches, etatPlateau, montrerPosition, surChangementPosition, surNouvellePartie,
+} from "./plateau.js";
+import { Chess, jouerUci } from "./echecs.js";
+import { BONNES_CATEGORIES, CATEGORIES } from "./review/classification.js";
+import { momentsCles, niveauEstime, resumeDeroule } from "./review/bilan.js";
+import { jugerCoup } from "./review/juger.js";
+import { estTerminee } from "./moteur/analyse.js";
+import { moteur } from "./moteur/stockfish.js";
 import { memoriserLignes, ouvrirLigne } from "./vue-ligne.js";
 
 const $ = (sel) => document.querySelector(sel);
@@ -11,12 +22,23 @@ const CLE_REGLAGE = "analyseur.reglage";
 const CLE_SUIVANT = "analyseur.suivant";
 const REGLAGES = ["profonde", "normale", "rapide"]; // du plus précis au moins précis
 const NS_SVG = "http://www.w3.org/2000/svg";
+const L_GRAPHIQUE = 560, H_GRAPHIQUE = 110;
 // Catégories signalées par un symbole dans la liste des coups et un point sur le graphique.
-const SIGNALEES = new Set(["brillant", "imprecision", "erreur", "manquee", "gaffe"]);
-const BONS_COUPS = new Set(["brillant", "meilleur", "livre"]);
+const SIGNALEES = new Set(["brillant", "tresbon", "imprecision", "erreur", "manquee", "gaffe"]);
+// Coups sans flèche « il fallait jouer » (le meilleur coup a été joué, ou c'est de la théorie).
+const SANS_CORRECTION = new Set(["brillant", "tresbon", "meilleur", "livre"]);
+// Coups qu'on peut « réessayer ».
+const A_REESSAYER = new Set(["imprecision", "erreur", "manquee", "gaffe"]);
+// Un essai est réussi s'il est au moins excellent (≤ 2 % de chances perdues).
+const ESSAI_REUSSI = new Set(["brillant", "tresbon", "meilleur", "excellent"]);
+const REGLAGE_ESSAI = { profondeur: 14, tempsMax: 800 };
+const PRIORITE_ESSAI = 10;
 
 let analyse = null; // analyse affichée
 let jeton = 0;      // change à chaque partie : les sondages d'une partie précédente s'arrêtent
+let mode = "bilan"; // "bilan" | "coach"
+let moments = [];   // plies des moments clés (selon le camp choisi)
+let reessai = null; // {ply, fenAvant, lignesAvant, essai: {uci, san, fen, avis, lignesApres} | null}
 
 // --- Stockage local (préférences seulement) ---------------------------------
 
@@ -29,10 +51,19 @@ function ecrire(cle, valeur) {
 
 // --- Lancement et suivi --------------------------------------------------------
 
-surNouvellePartie(async ({ id }) => {
+surNouvellePartie(async ({ id, partie, resume }) => {
   analyse = null;
+  moments = [];
   const monJeton = ++jeton;
+  quitterReessai();
+  changerMode("bilan");
+  // Moments clés : par défaut ceux du joueur dont on revoit la partie (import chess.com).
+  $("#camp-moments").value = resume?.couleur ?? "";
   reinitialiser();
+  const vide = !partie.coups.length;
+  $("#revue-vide").hidden = !vide;
+  $("#revue-lancement").hidden = vide;
+  if (vide) return;
   // Une analyse déjà faite (au réglage le plus précis disponible) s'affiche directement.
   for (const reglage of REGLAGES) {
     const etat = await api.etatAnalyse(id, reglage).catch(() => null);
@@ -47,7 +78,8 @@ surNouvellePartie(async ({ id }) => {
 });
 
 async function lancer() {
-  const { id } = etatPlateau();
+  const { id, partie } = etatPlateau();
+  if (!partie?.coups.length) return;
   const reglage = $("#reglage-analyse").value;
   const monJeton = ++jeton;
   ecrire(CLE_REGLAGE, reglage);
@@ -90,13 +122,19 @@ function erreur(message) {
 }
 
 function reinitialiser() {
+  $("#onglet-revue").classList.remove("analysee");
   $("#progression-analyse").hidden = true;
   $("#bouton-analyser").disabled = false;
+  $("#bouton-analyser").textContent = "Lancer la revue";
   $("#etat-analyse").textContent = "";
+  $("#etat-analyse").classList.remove("erreur");
+  $("#resume-coach").replaceChildren();
   $("#resume-analyse").replaceChildren();
-  $("#carte-compteurs").hidden = true;
+  $("#compteurs").replaceChildren();
+  $("#revue-bilan").hidden = true;
+  $("#revue-coach").hidden = true;
   $("#graphique").setAttribute("hidden", ""); // un <svg> n'a pas de propriété .hidden
-  $("#carte-coup").hidden = true;
+  $("#carte-coup").replaceChildren();
   $("#badge-coup").hidden = true;
   document.querySelectorAll("#liste-coups .coup").forEach((el) => {
     delete el.dataset.classe;
@@ -108,50 +146,108 @@ function afficherAnalyse(donnees) {
   reinitialiser();
   analyse = donnees;
   const { profondeur } = donnees.reglage;
+  $("#onglet-revue").classList.add("analysee");
+  $("#bouton-analyser").textContent = "Relancer";
   $("#etat-analyse").textContent = `${donnees.moteur} · profondeur ${profondeur} max.`;
   // Les lignes déjà calculées servent aussi aux variantes jouées à la main.
   const { partie } = etatPlateau();
   const fens = [partie.fen_depart, ...partie.coups.map((c) => c.fen)];
   donnees.positions.forEach((position, i) => memoriserLignes(fens[i], position.lignes));
-  afficherResume();
+  calculerMoments();
+  afficherBilan();
   annoterListe();
   dessinerGraphique();
+  changerMode(mode);
   majPosition(etatPlateau());
 }
 
-// --- Résumé de la partie ----------------------------------------------------------
+// --- Modes : bilan / revue coup par coup ---------------------------------------------
 
-function afficherResume() {
+function changerMode(nouveau) {
+  mode = nouveau;
+  $("#panneau").dataset.mode = mode;
+  $("#revue-bilan").hidden = !analyse || mode !== "bilan";
+  $("#revue-coach").hidden = !analyse || mode !== "coach";
+  if (mode === "bilan") quitterReessai();
+}
+
+$("#bouton-commencer").addEventListener("click", () => {
+  changerMode("coach");
+  aller(moments[0] ?? 1);
+});
+$("#retour-bilan").addEventListener("click", () => changerMode("bilan"));
+$("#moment-suivant").addEventListener("click", () => {
+  const suivant = moments.find((p) => p > etatPlateau().ply);
+  if (suivant) aller(suivant);
+});
+$("#moment-precedent").addEventListener("click", () => {
+  const precedent = [...moments].reverse().find((p) => p < etatPlateau().ply);
+  if (precedent) aller(precedent);
+});
+$("#camp-moments").addEventListener("change", () => {
+  calculerMoments();
+  majPosition(etatPlateau());
+});
+
+function calculerMoments() {
+  if (!analyse) return;
+  moments = momentsCles(etatPlateau().partie, analyse.coups, $("#camp-moments").value || null);
+}
+
+// L'onglet change (app.js) : un essai en cours s'arrête, il n'a de sens que dans la revue.
+document.addEventListener("onglet", (e) => { if (e.detail !== "revue") quitterReessai(); });
+
+// --- Bilan de la partie --------------------------------------------------------------------
+
+function afficherBilan() {
+  const { partie } = etatPlateau();
   const { precision, compteurs } = analyse.resume;
-  const { entetes } = etatPlateau().partie;
-  const conteneur = $("#resume-analyse");
+  const { entetes } = partie;
 
-  const precisions = el("div", "precisions");
-  for (const [couleur, nom] of [["blancs", entetes.White], ["noirs", entetes.Black]]) {
-    const bloc = el("div", `precision ${couleur}`);
-    bloc.append(el("span", "nom", nom || couleur), el("strong", "", precision[couleur] != null ? nombre(precision[couleur]) : "–"), el("small", "", "précision"));
-    precisions.append(bloc);
+  // Bulle du coach : comment la partie s'est jouée.
+  const bulle = $("#resume-coach");
+  for (const phrase of resumeDeroule(partie, analyse)) bulle.append(el("p", "", phrase));
+
+  // Joueurs : précision et niveau estimé
+  const joueurs = el("div", "joueurs-bilan");
+  for (const [couleur, nom, elo] of [["blancs", entetes.White, entetes.WhiteElo], ["noirs", entetes.Black, entetes.BlackElo]]) {
+    const bloc = el("div", `joueur-bilan ${couleur}`);
+    const nbCoups = partie.coups.filter((c) => c.couleur === couleur).length;
+    const eloConnu = elo && elo !== "?" ? elo : null;
+    const niveau = niveauEstime(precision[couleur], nbCoups, eloConnu);
+    bloc.append(
+      el("span", "nom", `${nom || (couleur === "blancs" ? "Blancs" : "Noirs")}${elo && elo !== "?" ? ` (${elo})` : ""}`),
+      el("strong", "precision-valeur", precision[couleur] != null ? nombre(precision[couleur]) : "–"),
+      el("small", "", "précision"),
+    );
+    const niv = el("span", "niveau", niveau ? `≈ ${niveau.toLocaleString("fr-FR")} Elo` : "–");
+    niv.title = !niveau ? "Trop peu de coups pour estimer un niveau."
+      : eloConnu ? `Niveau de jeu estimé pour CETTE partie : la précision comparée à celle attendue à ${eloConnu} Elo (écart limité à 400 points). C'est une approximation, qui varie beaucoup d'une partie à l'autre.`
+        : "Niveau de jeu estimé pour CETTE partie, d'après la précision seule (Elo du joueur inconnu). C'est une approximation, qui varie beaucoup d'une partie à l'autre.";
+    bloc.append(niv, el("small", "", "niveau estimé"));
+    joueurs.append(bloc);
   }
-
-  conteneur.append(precisions);
+  const conteneur = $("#resume-analyse");
+  conteneur.append(joueurs);
   if (analyse.ouverture) {
     const { nom_fr, eco } = analyse.ouverture;
-    conteneur.append(el("p", "doux", `📖 Ouverture : ${nom_fr} (${eco})`));
+    conteneur.append(el("p", "ouverture-bilan", `📖 ${nom_fr} (${eco})`));
   }
 
+  // Compteurs par catégorie
   const table = el("table", "compteurs");
   const entete = document.createElement("tr");
-  entete.append(el("th", "nombre", "Blancs"), el("th"), el("th", "nombre", "Noirs"));
+  entete.append(el("th"), el("th", "nombre", "Blancs"), el("th", "nombre", "Noirs"));
   table.append(entete);
   for (const [cle, cat] of Object.entries(CATEGORIES)) {
     const tr = document.createElement("tr");
+    tr.className = `cat-${cle}`;
     const libelle = el("td", "libelle");
     libelle.append(el("span", `pastille cat-${cle}`, cat.symbole), document.createTextNode(` ${cat.libelle}`));
-    tr.append(el("td", "nombre", compteurs.blancs[cle]), libelle, el("td", "nombre", compteurs.noirs[cle]));
+    tr.append(libelle, el("td", "nombre", compteurs.blancs[cle]), el("td", "nombre", compteurs.noirs[cle]));
     table.append(tr);
   }
   $("#compteurs").replaceChildren(table);
-  $("#carte-compteurs").hidden = false;
 }
 
 function annoterListe() {
@@ -159,6 +255,7 @@ function annoterListe() {
     const bouton = document.querySelector(`#liste-coups .coup[data-ply="${coup.ply}"]`);
     if (!bouton) continue;
     bouton.dataset.classe = coup.classification;
+    bouton.title = CATEGORIES[coup.classification].libelle;
     if (SIGNALEES.has(coup.classification)) {
       bouton.append(el("span", "symbole", CATEGORIES[coup.classification].symbole));
     }
@@ -171,11 +268,12 @@ function dessinerGraphique() {
   const svg = $("#graphique");
   const n = analyse.positions.length - 1;
   if (n < 1) return;
-  const L = 560, H = 110;
+  const L = L_GRAPHIQUE, H = H_GRAPHIQUE;
   const x = (i) => (i * L) / n;
   const y = (gain) => H - (gain * H) / 100;
 
   svg.setAttribute("viewBox", `0 0 ${L} ${H}`);
+  svg.setAttribute("preserveAspectRatio", "none");
   svg.replaceChildren();
   svg.append(svgEl("rect", { x: 0, y: 0, width: L, height: H, class: "fond" }));
   const points = analyse.positions.map((p, i) => `${x(i).toFixed(1)},${y(p.gain_blancs).toFixed(1)}`);
@@ -198,7 +296,7 @@ function dessinerGraphique() {
   svg.removeAttribute("hidden");
 }
 
-// --- Position courante : barre, flèches, badge, détail ------------------------------
+// --- Position courante : barre, flèches, badge, coach ------------------------------
 
 surChangementPosition(majPosition);
 $("#option-suivant").checked = lire(CLE_SUIVANT, "0") === "1";
@@ -210,6 +308,7 @@ $("#reglage-analyse").value = lire(CLE_REGLAGE, "normale");
 $("#bouton-analyser").addEventListener("click", lancer);
 
 function majPosition(etat) {
+  if (reessai) quitterReessai(); // on a navigué ailleurs : l'essai s'arrête
   if (document.body.classList.contains("en-ligne")) return; // une variante est affichée
   const barre = $("#barre-eval");
   barre.classList.toggle("inverse", etat.orientation === "black");
@@ -225,7 +324,7 @@ function majPosition(etat) {
   majBarre(position, etat.orientation);
 
   const formes = [];
-  if (infoCoup?.meilleur && !BONS_COUPS.has(infoCoup.classification) && infoCoup.meilleur.uci !== coupJoue.uci) {
+  if (infoCoup?.meilleur && !SANS_CORRECTION.has(infoCoup.classification) && infoCoup.meilleur.uci !== coupJoue.uci) {
     formes.push(fleche(infoCoup.meilleur.uci, "green")); // ce qu'il fallait jouer à la place
   }
   if ($("#option-suivant").checked && position.lignes[0]) {
@@ -234,9 +333,20 @@ function majPosition(etat) {
   definirFleches(formes);
 
   placerBadge(coupJoue, infoCoup, etat.orientation);
-  $("#curseur-graphique")?.setAttribute("x1", (ply * 560) / (analyse.positions.length - 1));
-  $("#curseur-graphique")?.setAttribute("x2", (ply * 560) / (analyse.positions.length - 1));
+  const xCurseur = (ply * L_GRAPHIQUE) / (analyse.positions.length - 1);
+  $("#curseur-graphique")?.setAttribute("x1", xCurseur);
+  $("#curseur-graphique")?.setAttribute("x2", xCurseur);
+  majNavigationMoments(ply);
   afficherDetailCoup(etat, coupJoue, infoCoup);
+}
+
+function majNavigationMoments(ply) {
+  const index = moments.indexOf(ply);
+  $("#compteur-moments").textContent = !moments.length
+    ? "Aucun moment clé"
+    : index >= 0 ? `Moment clé ${index + 1} / ${moments.length}` : `${moments.length} moment${moments.length > 1 ? "s" : ""} clé${moments.length > 1 ? "s" : ""}`;
+  $("#moment-precedent").disabled = !moments.some((p) => p < ply);
+  $("#moment-suivant").disabled = !moments.some((p) => p > ply);
 }
 
 function fleche(uci, brush) {
@@ -271,31 +381,32 @@ function placerBadge(coupJoue, infoCoup, orientation) {
   badge.hidden = false;
 }
 
+const nomCoup = (c) => `${c.numero}${c.couleur === "blancs" ? "." : "…"} ${c.san}`;
+
 function afficherDetailCoup({ ply, partie }, coupJoue, infoCoup) {
   const carte = $("#carte-coup");
   carte.replaceChildren();
-  carte.hidden = false;
 
+  const bulle = el("div", `bulle-coach${infoCoup ? ` cat-${infoCoup.classification}` : ""}`);
   if (!coupJoue) {
-    carte.append(el("h3", "", "Position de départ"));
+    bulle.append(el("div", "tete-bulle", "Position de départ"),
+      el("p", "", "Avance avec ▶ ou passe directement au moment clé suivant."));
+    carte.append(bulle);
   } else {
     const cat = CATEGORIES[infoCoup.classification];
-    const titre = el("h3", "titre-coup");
-    titre.append(
-      document.createTextNode(`${coupJoue.numero}${coupJoue.couleur === "blancs" ? "." : "…"} ${coupJoue.san} `),
-      el("span", `etiquette cat-${infoCoup.classification}`, `${cat.symbole} ${cat.libelle}`),
-    );
-    carte.append(titre);
-    // Explications rédigées par le serveur (faits de la position + lignes de Stockfish).
+    const tete = el("div", "tete-bulle");
+    tete.append(el("span", `pastille cat-${infoCoup.classification}`, cat.symbole),
+      el("strong", "", nomCoup(coupJoue)), el("span", "libelle-cat", cat.libelle));
+    const evalApres = analyse.positions[ply]?.eval;
+    if (evalApres) tete.append(el("span", "eval-bulle", texteEval(evalApres)));
+    bulle.append(tete);
+    // Explications rédigées à partir des faits de la position et des lignes de Stockfish.
     const phrases = analyse.explications?.[ply - 1];
-    const explication = el("div", "explication");
-    for (const phrase of phrases?.length ? phrases : [phraseCoup(infoCoup)]) {
-      explication.append(el("p", "", phrase));
+    for (const phrase of phrases?.length ? phrases : [phraseCoup(infoCoup)]) bulle.append(el("p", "", phrase));
+    if (!BONNES_CATEGORIES.has(infoCoup.classification)) {
+      bulle.append(el("p", "chances", `Chances de gain : ${nombre(infoCoup.gain_avant)} % → ${nombre(infoCoup.gain_apres)} %`));
     }
-    carte.append(explication);
-    if (!BONS_COUPS.has(infoCoup.classification)) {
-      carte.append(el("p", "doux", `Chances de gain : ${nombre(infoCoup.gain_avant)} % → ${nombre(infoCoup.gain_apres)} %`));
-    }
+    carte.append(bulle);
   }
 
   // Lignes du moteur dans la position d'où partait le coup (ou la position de départ).
@@ -303,14 +414,23 @@ function afficherDetailCoup({ ply, partie }, coupJoue, infoCoup) {
   const fenAvant = ply > 1 ? partie.coups[ply - 2].fen : partie.fen_depart;
   const fenApres = coupJoue ? coupJoue.fen : partie.fen_depart;
 
-  // Boutons « Voir la ligne » (comme sur chess.com) : rejouer la ligne sur l'échiquier.
+  // Actions : Réessayer, Voir ce qu'il fallait jouer, Voir la suite.
   const actions = el("div", "actions-ligne");
+  if (coupJoue && A_REESSAYER.has(infoCoup.classification) && positionAvant.lignes.length) {
+    const b = el("button", "bouton-ligne principal", "↻ Réessayer");
+    b.title = "Rejoue cette position et cherche un meilleur coup";
+    b.addEventListener("click", () => commencerReessai(ply));
+    actions.append(b);
+  }
   const meilleure = positionAvant.lignes[0];
-  if (coupJoue && meilleure && infoCoup.meilleur && infoCoup.meilleur.uci !== coupJoue.uci) {
+  const correction = coupJoue && meilleure && infoCoup.meilleur && infoCoup.meilleur.uci !== coupJoue.uci
+    && infoCoup.classification !== "livre";
+  if (correction) {
     const mat = matDe(meilleure.eval);
+    const bonCoup = BONNES_CATEGORIES.has(infoCoup.classification); // excellent ou bon : il y avait juste mieux
     actions.append(boutonLigne(
-      mat ? `♚ Voir le mat en ${mat.n} manqué` : "▶ Voir ce qu'il fallait jouer",
-      mat ? "Le mat qu'il fallait jouer" : `Ce qu'il fallait jouer à la place de ${coupJoue.san}`,
+      mat ? `♚ Voir le mat en ${mat.n} manqué` : bonCoup ? "▶ Voir le meilleur coup" : "▶ Voir ce qu'il fallait jouer",
+      mat ? "Le mat qu'il fallait jouer" : bonCoup ? `Le choix de Stockfish à la place de ${coupJoue.san}` : `Ce qu'il fallait jouer à la place de ${coupJoue.san}`,
       fenAvant, meilleure, Boolean(mat),
     ));
   }
@@ -327,18 +447,26 @@ function afficherDetailCoup({ ply, partie }, coupJoue, infoCoup) {
 
   if (positionAvant.lignes.length) {
     carte.append(el("h4", "", coupJoue ? "Ce que proposait Stockfish" : "Lignes de Stockfish"));
-    const liste = el("ol", "lignes-moteur");
-    for (const ligne of positionAvant.lignes) {
-      const li = document.createElement("li");
-      const voir = el("button", "voir-ligne", "▶");
-      voir.title = "Rejouer cette ligne sur l'échiquier";
-      voir.addEventListener("click", () => ouvrirLigne("Ligne de Stockfish", fenAvant, ligne));
-      li.append(voir, el("span", "eval-ligne", texteEval(ligne.eval)), el("span", "", numeroter(fenAvant, ligne.san)));
-      liste.append(li);
-    }
-    carte.append(liste);
+    carte.append(listeLignes(fenAvant, positionAvant.lignes));
   }
 }
+
+/** Liste de lignes de Stockfish cliquables (▶ rejoue la ligne sur l'échiquier). */
+export function listeLignes(fen, lignes) {
+  const liste = el("ol", "lignes-moteur");
+  for (const ligne of lignes) {
+    const li = document.createElement("li");
+    const voir = el("button", "voir-ligne", "▶");
+    voir.title = "Rejouer cette ligne sur l'échiquier";
+    voir.addEventListener("click", () => ouvrirLigne("Ligne de Stockfish", fen, ligne));
+    const ev = el("span", `eval-ligne ${evalPositive(ligne.eval) ? "blanc" : "noir"}`, texteEval(ligne.eval));
+    li.append(voir, ev, el("span", "coups-moteur", numeroter(fen, ligne.san)));
+    liste.append(li);
+  }
+  return liste;
+}
+
+const evalPositive = (ev) => (ev.type === "mat" ? ev.valeur > 0 || (ev.valeur === 0 && ev.vainqueur === "blancs") : ev.valeur >= 0);
 
 /** Mat annoncé par une évaluation : {n, camp: "des Blancs"|"des Noirs"} ou null. */
 function matDe(ev) {
@@ -355,6 +483,7 @@ function boutonLigne(texte, titre, fen, ligne, estMat) {
 function phraseCoup(info) {
   switch (info.classification) {
     case "brillant": return "Un sacrifice qui tient selon Stockfish : bien vu !";
+    case "tresbon": return "Très bon coup : c'était le seul bon coup selon Stockfish.";
     case "meilleur": return "C'était le meilleur coup selon Stockfish.";
     case "livre": return "Un coup connu de la théorie des ouvertures.";
     case "excellent":
@@ -365,12 +494,137 @@ function phraseCoup(info) {
   }
 }
 
+// --- Réessayer : retrouver le bon coup dans la position d'une erreur ------------------------
+
+function commencerReessai(ply) {
+  const { partie } = etatPlateau();
+  aller(ply - 1); // déclenche majPosition, qui arrête un éventuel essai précédent
+  const fenAvant = ply > 1 ? partie.coups[ply - 2].fen : partie.fen_depart;
+  reessai = { ply, fenAvant, lignesAvant: analyse.positions[ply - 1].lignes, essai: null, jeton: 0 };
+  document.body.classList.add("en-reessai");
+  capterCoups(coupEssai);
+  montrerPosition(fenAvant, partie.coups[ply - 2]?.uci ?? null, []); // sans flèche : ce serait la réponse
+  $("#badge-coup").hidden = true;
+  afficherReessai();
+}
+
+export function quitterReessai() {
+  if (!reessai) return;
+  reessai = null;
+  capterCoups(null);
+  document.body.classList.remove("en-reessai");
+}
+
+/** Coup joué sur l'échiquier pendant un essai. Renvoie true : le coup ne crée pas de variante. */
+function coupEssai(fen, uci) {
+  if (!reessai) return false;
+  if (fen !== reessai.fenAvant) { // on a bougé une pièce dans la position d'après l'essai : on revient
+    recommencerEssai();
+    return true;
+  }
+  const partie = new Chess(fen);
+  const coup = jouerUci(partie, uci);
+  if (!coup) return true;
+  const essai = { uci, san: coup.san, fen: partie.fen(), avis: null, lignesApres: null };
+  reessai.essai = essai;
+  const monJeton = ++reessai.jeton;
+  montrerPosition(essai.fen, uci, []);
+  afficherReessai();
+  (async () => {
+    let lignesApres = [];
+    if (!estTerminee(essai.fen)) {
+      lignesApres = await moteur.analyser(essai.fen, REGLAGE_ESSAI, 3, PRIORITE_ESSAI).catch(() => []);
+    }
+    if (!reessai || reessai.jeton !== monJeton) return; // essai abandonné ou remplacé
+    const { partie: p } = etatPlateau();
+    const precedent = reessai.ply > 1 ? { fen: reessai.ply > 2 ? p.coups[reessai.ply - 3].fen : p.fen_depart, uci: p.coups[reessai.ply - 2].uci } : null;
+    essai.lignesApres = lignesApres;
+    essai.avis = jugerCoup(reessai.fenAvant, uci, reessai.lignesAvant, lignesApres, precedent)
+      ?? { classification: "bon", phrases: [], meilleur: null };
+    afficherReessai();
+  })();
+  return true;
+}
+
+function recommencerEssai() {
+  if (!reessai) return;
+  reessai.essai = null;
+  reessai.jeton++;
+  const { partie } = etatPlateau();
+  montrerPosition(reessai.fenAvant, partie.coups[reessai.ply - 2]?.uci ?? null, []);
+  afficherReessai();
+}
+
+function afficherReessai() {
+  const { partie } = etatPlateau();
+  const coupRate = partie.coups[reessai.ply - 1];
+  const camp = coupRate.couleur === "blancs" ? "aux Blancs" : "aux Noirs";
+  const carte = $("#carte-coup");
+  carte.replaceChildren();
+
+  const bulle = el("div", "bulle-coach essai");
+  bulle.append(el("div", "tete-bulle", `↻ Réessaie : trouve mieux que ${nomCoup(coupRate)}`));
+  const { essai } = reessai;
+  const actions = el("div", "actions-ligne");
+
+  if (!essai) {
+    bulle.append(el("p", "", `C'est ${camp} de jouer. Déplace une pièce sur l'échiquier.`));
+  } else if (!essai.avis) {
+    bulle.append(el("p", "", `Tu as joué ${essai.san}. Le coach vérifie avec Stockfish…`));
+  } else {
+    const { classification, phrases } = essai.avis;
+    const cat = CATEGORIES[classification];
+    const reussi = ESSAI_REUSSI.has(classification);
+    const presque = classification === "bon";
+    const tete = el("div", "verdict-essai");
+    tete.append(el("span", `pastille cat-${classification}`, cat.symbole),
+      el("strong", "", reussi ? `Bien trouvé ! ${essai.san}` : presque ? `Pas mal : ${essai.san}` : `Pas encore : ${essai.san}`),
+      el("span", "libelle-cat", cat.libelle));
+    bulle.append(tete);
+    if (presque) bulle.append(el("p", "", "C'est jouable, mais il y avait mieux. Essaie encore !"));
+    for (const phrase of phrases) bulle.append(el("p", "", phrase));
+
+    if (reussi) {
+      const ligneEssai = reessai.lignesAvant.find((l) => l.uci[0] === essai.uci)
+        ?? (essai.lignesApres?.[0] ? { uci: [essai.uci, ...essai.lignesApres[0].uci], eval: essai.lignesApres[0].eval } : null);
+      if (ligneEssai) {
+        actions.append(boutonAction("▶ Voir la suite", () => {
+          const { fenAvant } = reessai;
+          quitterReessai();
+          ouvrirLigne(`Ton coup ${essai.san} et la suite`, fenAvant, ligneEssai);
+        }));
+      }
+    } else {
+      actions.append(boutonAction("↻ Réessayer", recommencerEssai, "principal"));
+    }
+  }
+
+  if (!essai?.avis || !ESSAI_REUSSI.has(essai.avis.classification)) {
+    const meilleure = reessai.lignesAvant[0];
+    if (meilleure) {
+      actions.append(boutonAction("Voir le meilleur coup", () => {
+        const { fenAvant } = reessai;
+        quitterReessai();
+        ouvrirLigne(`Le meilleur coup : ${meilleure.san[0]}`, fenAvant, meilleure);
+      }));
+    }
+  }
+  actions.append(boutonAction("Arrêter", () => aller(reessai.ply)));
+  carte.append(bulle, actions);
+}
+
+function boutonAction(texte, action, classe = "") {
+  const b = el("button", `bouton-ligne ${classe}`.trim(), texte);
+  b.addEventListener("click", action);
+  return b;
+}
+
+// --- Petits utilitaires ----------------------------------------------------------------
+
 /** 11.3 -> "11,3" */
 function nombre(valeur) {
   return valeur.toLocaleString("fr-FR", { maximumFractionDigits: 1 });
 }
-
-// --- Petits utilitaires ----------------------------------------------------------------
 
 /** Évaluation lisible, du point de vue des Blancs : +1.2, −0.4, M3, −M2, 1-0. */
 export function texteEval(ev) {
@@ -383,12 +637,12 @@ export function texteEval(ev) {
 }
 
 /** ["Nf3", "Nc6", "Bb5"] depuis une FEN où les Noirs jouent au coup 3 -> "3… Nf3 4. Nc6 Bb5". */
-function numeroter(fen, sans) {
+export function numeroter(fen, sans, maximum = 8) {
   const [, trait, , , , numero] = fen.split(" ");
   let n = Number(numero);
   let blancs = trait === "w";
   const morceaux = [];
-  sans.slice(0, 8).forEach((san, i) => {
+  sans.slice(0, maximum).forEach((san, i) => {
     if (blancs) morceaux.push(`${n}. ${san}`);
     else morceaux.push(i === 0 ? `${n}… ${san}` : san);
     if (!blancs) n += 1;

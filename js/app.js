@@ -1,13 +1,32 @@
-// Point d'entrée : accueil (import), routage par #hash, raccourcis clavier.
+// Point d'entrée : onglets du panneau, chargement des parties (PGN, FEN, chess.com),
+// routage par #hash, raccourcis clavier.
+//
+// Routes : #/ ou #/analyse (échiquier d'analyse), #/parties (onglet Charger),
+//          #/partie/<id> (revue d'une partie), #/entrainement.
 
 import * as api from "./api.js";
-import { afficherPartie, idAffiche, naviguer } from "./plateau.js";
-import "./vue-analyse.js"; // s'abonne aux changements de partie et de position
+import { afficherPartie, afficherPositionLibre, etatPlateau, idAffiche, naviguer } from "./plateau.js";
+import "./vue-analyse.js"; // onglet Revue : s'abonne aux changements de partie et de position
+import "./vue-moteur.js";  // onglet Analyse : Stockfish en direct
 import { afficherEntrainement } from "./entrainement.js";
 
 const $ = (sel) => document.querySelector(sel);
 const CLE_PSEUDO = "analyseur.pseudo";
 const PAR_PAGE = 50;
+// Une FEN commence par les 8 rangées séparées par des « / ». Les champs suivants (trait, roques,
+// prise en passant, compteurs) sont souvent omis : on complète avec les valeurs par défaut.
+const RE_PLACEMENT = /^([pnbrqkPNBRQK1-8]+\/){7}[pnbrqkPNBRQK1-8]+$/;
+const CHAMPS_PAR_DEFAUT = [null, "w", "-", "-", "0", "1"];
+
+class ErreurFEN extends Error {}
+
+/** Texte collé -> FEN complète, ou null si ce n'est pas une FEN (c'est alors un PGN). */
+function lireFen(texte) {
+  const champs = texte.trim().split(/\s+/);
+  if (!RE_PLACEMENT.test(champs[0])) return null;
+  if (champs.length > 6) throw new ErreurFEN("Cette FEN a trop de champs (6 au maximum).");
+  return CHAMPS_PAR_DEFAUT.map((defaut, i) => champs[i] ?? defaut).join(" ");
+}
 
 const accueil = { pseudo: "", nombre: PAR_PAGE, parties: [] };
 
@@ -20,7 +39,27 @@ function ecrireStockage(cle, valeur) {
   try { localStorage.setItem(cle, valeur); } catch { /* navigation privée */ }
 }
 
-// --- Accueil : parties chess.com -------------------------------------------
+// --- Onglets du panneau ---------------------------------------------------------
+
+export function ouvrirOnglet(nom) {
+  const panneau = $("#panneau");
+  if (panneau.dataset.onglet === nom) return;
+  panneau.dataset.onglet = nom;
+  document.querySelectorAll("[data-onglet-bouton]").forEach((b) => {
+    const actif = b.dataset.ongletBouton === nom;
+    b.classList.toggle("actif", actif);
+    b.setAttribute("aria-selected", String(actif));
+  });
+  document.querySelectorAll("[data-contenu]").forEach((c) => { c.hidden = c.dataset.contenu !== nom; });
+  $(".corps-panneau").scrollTop = 0;
+  document.dispatchEvent(new CustomEvent("onglet", { detail: nom }));
+}
+
+document.querySelectorAll("[data-onglet-bouton]").forEach((b) =>
+  b.addEventListener("click", () => ouvrirOnglet(b.dataset.ongletBouton)),
+);
+
+// --- Charger : parties chess.com -------------------------------------------
 
 async function chargerParties() {
   const etatListe = $("#etat-liste");
@@ -90,15 +129,27 @@ function dateCourte(iso) {
   return d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
 }
 
-// --- Accueil : PGN collé ----------------------------------------------------
+// --- Charger : PGN ou FEN collé, nouvelle analyse -------------------------------
 
-async function importerPGNColle() {
+async function chargerTexte() {
   const etatPgn = $("#etat-pgn");
   etatPgn.textContent = "";
   etatPgn.classList.remove("erreur");
+  const texte = $("#texte-pgn").value;
   try {
-    const donnees = await api.importerPGN($("#texte-pgn").value);
+    const fen = lireFen(texte);
+    if (fen) {
+      try {
+        afficherPositionLibre(fen);
+      } catch (err) {
+        throw new ErreurFEN(`Cette FEN est invalide (${err.message}).`);
+      }
+      allerAnalyseLibre();
+      return;
+    }
+    const donnees = await api.importerPGN(texte);
     afficherPartie(donnees, accueil.pseudo);
+    ouvrirOnglet("revue");
     location.hash = `#/partie/${encodeURIComponent(donnees.id)}`;
   } catch (err) {
     etatPgn.textContent = err.message;
@@ -106,29 +157,45 @@ async function importerPGNColle() {
   }
 }
 
+function allerAnalyseLibre() {
+  ouvrirOnglet("analyse");
+  if (location.hash !== "#/analyse") location.hash = "#/analyse";
+}
+
 // --- Routage ----------------------------------------------------------------
 
 async function router() {
-  const correspondance = location.hash.match(/^#\/partie\/(.+)$/);
-  const surPartie = Boolean(correspondance);
-  const surEntrainement = location.hash.startsWith("#/entrainement");
-  $("#vue-accueil").hidden = surPartie || surEntrainement;
-  $("#vue-partie").hidden = !surPartie;
+  let hash = location.hash;
+  if (hash === "#mes-parties") hash = "#/parties"; // ancien lien
+  const correspondance = hash.match(/^#\/partie\/(.+)$/);
+  const surEntrainement = hash.startsWith("#/entrainement");
+  $("#vue-partie").hidden = surEntrainement;
   $("#vue-entrainement").hidden = !surEntrainement;
-  document.querySelectorAll("[data-menu]").forEach((lien) => {
-    lien.classList.toggle("actif", (lien.dataset.menu === "entrainement") === surEntrainement);
-  });
+  const menu = surEntrainement ? "entrainement" : hash === "#/parties" ? "parties" : "analyse";
+  document.querySelectorAll("[data-menu]").forEach((lien) => lien.classList.toggle("actif", lien.dataset.menu === menu));
   if (surEntrainement) return afficherEntrainement();
-  if (location.hash === "#mes-parties") $("#mes-parties").scrollIntoView({ behavior: "smooth" });
-  if (!surPartie) return;
 
-  const id = decodeURIComponent(correspondance[1]);
-  if (idAffiche() === id) return; // déjà affichée (ex. juste après un import PGN)
-  try {
-    afficherPartie(await api.lirePartie(id), accueil.pseudo);
-  } catch (err) {
-    $("#infos-partie").textContent = err.message;
+  if (correspondance) {
+    const id = decodeURIComponent(correspondance[1]);
+    if (idAffiche() === id) return; // déjà affichée (ex. juste après un import PGN)
+    try {
+      afficherPartie(await api.lirePartie(id), accueil.pseudo);
+      ouvrirOnglet("revue");
+    } catch (err) {
+      if (!idAffiche()) afficherPositionLibre();
+      ouvrirOnglet("charger");
+      $("#etat-pgn").textContent = err.message;
+      $("#etat-pgn").classList.add("erreur");
+    }
+    return;
   }
+
+  // Échiquier d'analyse : rien d'affiché encore -> position de départ.
+  const premiere = !idAffiche();
+  if (premiere) afficherPositionLibre();
+  if (hash === "#/parties") ouvrirOnglet("charger");
+  else if (hash === "#/analyse") ouvrirOnglet("analyse");
+  else if (premiere) ouvrirOnglet("charger");
 }
 
 // --- Branchements -----------------------------------------------------------
@@ -145,16 +212,20 @@ $("#bouton-plus").addEventListener("click", () => {
 });
 $("#filtre-cadence").addEventListener("change", afficherListe);
 $("#filtre-resultat").addEventListener("change", afficherListe);
-$("#bouton-pgn").addEventListener("click", importerPGNColle);
+$("#bouton-pgn").addEventListener("click", chargerTexte);
+$("#bouton-nouvelle-analyse").addEventListener("click", () => {
+  afficherPositionLibre();
+  allerAnalyseLibre();
+});
 
 document.querySelectorAll("[data-nav]").forEach((bouton) =>
   bouton.addEventListener("click", () => naviguer(bouton.dataset.nav)),
 );
 document.addEventListener("keydown", (e) => {
   const dansUnChamp = e.target instanceof Element && e.target.closest("input, textarea, select");
-  if ($("#vue-partie").hidden || dansUnChamp) return;
+  if ($("#vue-partie").hidden || dansUnChamp || e.ctrlKey || e.metaKey || e.altKey) return;
   const actions = { ArrowLeft: "precedent", ArrowRight: "suivant", Home: "debut", End: "fin", f: "retourner", Escape: "quitter" };
-  if (actions[e.key]) {
+  if (actions[e.key] && etatPlateau().partie) {
     e.preventDefault();
     naviguer(actions[e.key]);
   }

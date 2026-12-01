@@ -3,7 +3,7 @@
 
 import { ErreurChessCom, partiesRecentes, resumePartie } from "./importation/chesscom.js";
 import { ErreurPGN, lirePgn } from "./importation/pgn.js";
-import { REGLAGES, analyserPartie } from "./moteur/analyse.js";
+import { REGLAGES, analyserPartie, classerCoups, resumer } from "./moteur/analyse.js";
 import { expliquerPartie } from "./explication/redaction.js";
 import { baseOuvertures } from "./ouvertures/base.js";
 import { marquerLivre } from "./review/livre.js";
@@ -55,7 +55,10 @@ const taches = new Map(); // "id|reglage" -> {statut, fait, total, message?}
 
 async function analyseComplete(id, reglage, analyse) {
   const { partie } = await lirePartie(id);
-  let resultat = analyse;
+  // La classification est recalculée à partir des positions enregistrées (sans relancer le moteur) :
+  // une analyse faite avec une version précédente profite ainsi des nouvelles catégories.
+  const coups = classerCoups(partie, analyse.positions);
+  let resultat = { ...analyse, coups, resume: resumer(partie, analyse.positions, coups) };
   try {
     resultat = marquerLivre(partie, analyse, await baseOuvertures());
   } catch { /* base d'ouvertures indisponible : on garde l'analyse brute */ }

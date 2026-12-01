@@ -1,6 +1,23 @@
-# Analyseur d'échecs
+# Analyseur d'échecs — V2
 
-Site web (PC et téléphone) pour progresser aux échecs, en français, pour un joueur d'environ 800 Elo :
+Site web (PC et téléphone) pour progresser aux échecs, en français, pour un joueur d'environ 800 Elo.
+
+**Nouveautés de la V2** (voir aussi `docs/fonctionnalites-chesscom.md`) :
+
+- Interface façon site d'analyse : thème sombre, barre latérale, échiquier vert au centre, panneau à
+  trois onglets à droite (sur téléphone, le panneau passe sous l'échiquier).
+- **Revue** : phrase de résumé du coach, graphique, précision et **niveau estimé** (≈ Elo de la partie)
+  de chaque joueur, compteurs par catégorie, puis **revue coup par coup** guidée par les **moments clés**
+  (fin de l'ouverture, coups brillants et très bons, occasions manquées, erreurs, gaffes) — au choix pour
+  un joueur ou les deux. Sur une erreur, **« Réessayer »** : on rejoue la position pour trouver mieux,
+  le coach juge l'essai avec Stockfish.
+- Nouvelle catégorie **« Très bon coup »** : le meilleur coup était le seul bon (le 2e choix de Stockfish
+  faisait perdre au moins 15 % de chances), hors reprises et pièces simplement mises à l'abri.
+- **Analyse** : Stockfish en direct sur la position affichée (partie, variante ou ligne), 1 à 5 lignes,
+  1 à 10 s par position, flèche du meilleur coup, **menaces** en flèches rouges.
+- **Charger** : PGN, **FEN** (position quelconque) ou « Nouvelle analyse » (échiquier libre), et parties chess.com.
+
+Fonctions reprises de la V1 :
 
 - **Entraînement aux ouvertures** : tu choisis une ouverture (Partie italienne, Défense sicilienne,
   Caro-Kann, Système de Londres… ou n'importe laquelle des 3 865 lignes de la base Lichess).
@@ -38,14 +55,17 @@ Les parties et analyses sont gardées sur l'appareil (IndexedDB).
   Le .exe sert le site sur http://127.0.0.1:5331/ et l'ouvre dans Microsoft Edge en mode
   application, avec un profil à part (`%LOCALAPPDATA%\AnalyseurEchecs`) où restent les parties.
   Ses données sont séparées de celles du site en ligne.
-- Pour développer : `python outils/serveur_local.py` puis http://localhost:5330/ (sans cache).
+- Pour développer : `python outils/serveur_local.py 5332` puis http://localhost:5332/ (sans cache).
+  Tests : http://localhost:5332/tests/index.html
 
 ## Comment ça marche
 
 | Dossier | Contenu |
 |---|---|
 | `js/moteur/` | Stockfish dans un Web Worker (file avec priorités), analyse d'une partie |
-| `js/review/` | % de gain (formule Lichess), précision, classification, coups de livre |
+| `js/review/` | % de gain (formule Lichess), précision, classification, coups de livre, bilan (niveau estimé, moments clés, résumé) |
+| `js/vue-analyse.js` | onglet Revue : bilan, revue coup par coup, moments clés, Réessayer |
+| `js/vue-moteur.js` | onglet Analyse : Stockfish en direct, menaces |
 | `js/explication/` | faits vérifiables (pièces en prise, fourchettes, clouages, bilan matériel) et phrases |
 | `js/ouvertures/` | base d'ouvertures, logique de l'entraînement (ouverture forcée, bot, coach) |
 | `js/importation/` | lecture PGN, API chess.com |

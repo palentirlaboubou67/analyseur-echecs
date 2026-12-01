@@ -2,7 +2,7 @@
 // hors ligne. Stratégie « réseau d'abord » : la version la plus récente est servie quand elle est
 // disponible, sinon la copie en cache. Les appels à chess.com (autre origine) ne passent pas ici.
 
-const CACHE = "analyseur-echecs-v4";
+const CACHE = "analyseur-echecs-v2-1";
 const SHELL = [
   "./",
   "./index.html",
@@ -38,6 +38,8 @@ const SHELL = [
   "./js/moteur/stockfish.js",
   "./js/ouvertures/base.js",
   "./js/ouvertures/bot.js",
+  "./js/vue-moteur.js",
+  "./js/review/bilan.js",
   "./js/review/classification.js",
   "./js/review/juger.js",
   "./js/review/livre.js",

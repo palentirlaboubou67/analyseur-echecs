@@ -2,9 +2,11 @@
 
 import { Chess, FEN_DEPART, Position } from "../js/echecs.js";
 import { gainBlancs, gainPour, precisionCoup, precisionPartie } from "../js/review/probabilites.js";
-import { classer, estSacrifice } from "../js/review/classification.js";
+import { classer, estReaction, estSacrifice } from "../js/review/classification.js";
+import { momentsCles, niveauEstime, resumeDeroule } from "../js/review/bilan.js";
+import { classerCoups } from "../js/moteur/analyse.js";
 import {
-  aPieceEn, bilanLigne, decrireMateriel, ideeOuverture, numeroter, piecesEnPrise, tactiqueDuCoup,
+  aPieceEn, bilanLigne, decrireMateriel, ideeOuverture, menaces, numeroter, piecesEnPrise, tactiqueDuCoup,
 } from "../js/explication/faits.js";
 import { expliquerCoup, expliquerPartie } from "../js/explication/redaction.js";
 import { ErreurPGN, lirePgn } from "../js/importation/pgn.js";
@@ -350,6 +352,82 @@ test("coach d'un coup joué à la main (variante libre)", () => {
   egal(erreur.meilleur, { uci: "e2e4", san: "e4" });
   vrai(erreur.phrases.length > 0 && erreur.perte > 10, JSON.stringify(erreur));
   egal(jugerCoup(FEN_DEPART, "e2e5", avant, []), null, "coup illégal");
+});
+
+// --- V2 : très bon coup, niveau estimé, moments clés, résumé, menaces ---------------------------
+
+test("classification : très bon coup (le seul bon coup)", () => {
+  egal(classer(50, 50, { estMeilleur: true, ecartSecond: 20 }), "tresbon");
+  egal(classer(50, 50, { estMeilleur: true, ecartSecond: 10 }), "meilleur", "écart trop faible");
+  egal(classer(50, 50, { estMeilleur: true, ecartSecond: 20, reaction: true }), "meilleur", "simple reprise");
+  egal(classer(50, 50, { estMeilleur: true, coupUnique: true, ecartSecond: 40 }), "meilleur", "seul coup légal");
+  egal(classer(99, 99, { estMeilleur: true, ecartSecond: 30 }), "meilleur", "déjà gagné");
+  egal(classer(10, 10, { estMeilleur: true, ecartSecond: 30 }), "meilleur", "déjà perdu");
+  egal(classer(60, 60, { estMeilleur: true, sacrifice: true, ecartSecond: 30 }), "brillant", "le brillant passe avant");
+  egal(classer(50, 50, { ecartSecond: 30 }), "excellent", "pas le meilleur coup");
+});
+
+test("coups réflexes : reprise et pièce attaquée mise à l'abri", () => {
+  egal(estReaction("rnbqkbnr/ppp1pppp/8/3P4/8/8/PPPP1PPP/RNBQKBNR b KQkq - 0 2", "d8d5", "e4d5"), true);
+  egal(estReaction("4k3/8/8/3n4/4P3/8/8/4K3 b - - 0 1", "d5f6"), true);
+  egal(estReaction("4k3/8/8/3n4/8/8/8/4K3 b - - 0 1", "d5f6"), false, "cavalier pas attaqué");
+  egal(estReaction(FEN_DEPART, "g1f3"), false);
+});
+
+test("classerCoups : très bon coup repéré grâce à la 2e ligne", () => {
+  const partie = lirePgn("1. e4 e5");
+  const apresE4 = apres(FEN_DEPART, "e2e4");
+  const positions = [
+    { eval: cp(30), lignes: [ligne(FEN_DEPART, ["e2e4"], cp(30)), ligne(FEN_DEPART, ["d2d4"], cp(-300))] },
+    { eval: cp(30), lignes: [ligne(apresE4, ["e7e5"], cp(30))] },
+    { eval: cp(30), lignes: [] },
+  ];
+  egal(classerCoups(partie, positions).map((c) => c.classification), ["tresbon", "meilleur"]);
+});
+
+test("niveau estimé d'après la précision", () => {
+  egal(niveauEstime(70, 20), 950);
+  egal(niveauEstime(85, 10), 1700);
+  egal(niveauEstime(72, 10), 1050);
+  egal(niveauEstime(100, 30), 2900);
+  egal(niveauEstime(0, 30), 100);
+  egal(niveauEstime(90, 5), null, "trop peu de coups");
+  egal(niveauEstime(null, 30), null);
+  // Elo connu : on part du classement, corrigé selon la précision attendue à ce niveau (±400 max).
+  egal(niveauEstime(70, 20, 800), 950, "800 Elo : 65 % attendus, 70 % obtenus");
+  egal(niveauEstime(65, 20, "800"), 800, "pile la précision attendue");
+  egal(niveauEstime(72.7, 70, 3449), 3050, "écart plafonné à -400");
+  egal(niveauEstime(100, 70, 3449), 3450, "partie parfaite au-delà des repères");
+  egal(niveauEstime(99, 20, 600), 1000, "écart plafonné à +400");
+  egal(niveauEstime(70, 20, "?"), 950, "Elo illisible : précision seule");
+});
+
+test("moments clés", () => {
+  const partie = lirePgn("1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6");
+  const coups = ["livre", "livre", "livre", "erreur", "gaffe", "meilleur"].map((classification) => ({ classification }));
+  egal(momentsCles(partie, coups), [3, 4, 5]);
+  egal(momentsCles(partie, coups, "blancs"), [3, 5]);
+  egal(momentsCles(partie, coups, "noirs"), [3, 4]);
+  egal(momentsCles(partie, Array(6).fill({ classification: "livre" })), [], "que de la théorie");
+  egal(momentsCles(partie, Array(6).fill({ classification: "tresbon" })), [1, 2, 3, 4, 5, 6]);
+});
+
+test("résumé du déroulé de la partie", () => {
+  const partie = lirePgn('[Result "0-1"]\n\n1. e4 e5 2. Qh5 Nc6');
+  const ok = { classification: "meilleur", gain_avant: 50, gain_apres: 50, perte: 0 };
+  const analyse = { coups: [ok, ok, { ply: 3, classification: "erreur", gain_avant: 52, gain_apres: 35, perte: 17 }, ok] };
+  egal(resumeDeroule(partie, analyse), [
+    "Le tournant : 2. Qh5, erreur des Blancs.",
+    "Les Blancs : 1 erreur grave ; les Noirs : aucune erreur grave.",
+    "Victoire des Noirs.",
+  ]);
+  egal(resumeDeroule(lirePgn("1. e4 e5"), { coups: [ok, ok] }), ["Partie propre : aucune erreur grave, ni d'un côté ni de l'autre."]);
+});
+
+test("menaces sur le camp au trait", () => {
+  egal(menaces("4k3/8/8/3n4/4P3/8/8/4K3 b - - 0 1"), [{ orig: "e4", dest: "d5" }]);
+  egal(menaces("4r1k1/8/8/8/8/8/8/4K3 w - - 0 1"), [{ orig: "e8", dest: "e1" }]);
+  egal(menaces(FEN_DEPART), []);
 });
 
 // --- Lancement --------------------------------------------------------------------------------

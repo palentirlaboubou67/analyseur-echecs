@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "chess-v2",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["outils/serveur_local.py", "5332"],
+      "port": 5332
+    }
+  ]
+}

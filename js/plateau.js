@@ -1,34 +1,64 @@
 // Vue d'une partie : échiquier, liste des coups, navigation, pendules.
 
 import { Chessground } from "../vendor/chessground.js";
-import { Chess } from "./echecs.js";
+import { Chess, FEN_DEPART } from "./echecs.js";
+import { menaces } from "./explication/faits.js";
 
 const $ = (sel) => document.querySelector(sel);
 
 let cg = null;
-const etat = { id: null, partie: null, resume: null, ply: 0, orientation: "white" };
+const etat = { id: null, partie: null, resume: null, ply: 0, orientation: "white", fenAffichee: null };
 
 // Les autres modules (analyse) s'abonnent aux changements au lieu d'être appelés en dur.
-const abonnes = { partie: [], position: [] };
+//  - partie : une nouvelle partie est affichée ;
+//  - position : le coup courant de la partie change (navigation) ;
+//  - affichage : la position dessinée change (partie OU variante / ligne de Stockfish).
+const abonnes = { partie: [], position: [], affichage: [] };
 export const surNouvellePartie = (fn) => abonnes.partie.push(fn);
 export const surChangementPosition = (fn) => abonnes.position.push(fn);
+export const surAffichage = (fn) => abonnes.affichage.push(fn);
 // Coup joué à la main sur l'échiquier : fn(fenAvant, uci). Géré par vue-ligne.js (variante libre).
 let surCoup = null;
 export const surCoupJoue = (fn) => { surCoup = fn; };
+// Capteur prioritaire (mode « Réessayer ») : s'il renvoie true, le coup ne crée pas de variante.
+let capteur = null;
+export const capterCoups = (fn) => { capteur = fn; };
 
 export function idAffiche() {
   return etat.id;
 }
 
-/** État courant en lecture : {id, partie, ply, orientation}. */
+/** État courant en lecture : {id, partie, ply, orientation, fenAffichee}. */
 export function etatPlateau() {
   return etat;
 }
 
+// --- Flèches : celles des modules + les menaces (option) --------------------------------
+
+let formesProgramme = [];
+let menacesActives = false;
+
+function appliquerFormes() {
+  if (!cg) return;
+  const rouges = menacesActives && etat.fenAffichee
+    ? menaces(etat.fenAffichee).map(({ orig, dest }) => ({ orig, dest, brush: "red" }))
+    : [];
+  cg.setAutoShapes([...formesProgramme, ...rouges]);
+}
+
 /** Flèches et cercles dessinés par le programme (format chessground DrawShape). */
 export function definirFleches(formes) {
-  cg?.setAutoShapes(formes);
+  formesProgramme = formes;
+  appliquerFormes();
 }
+
+/** Option « Afficher les menaces » : flèches rouges vers les pièces du camp au trait en danger. */
+export function afficherMenaces(actif) {
+  menacesActives = actif;
+  appliquerFormes();
+}
+
+const prevenirAffichage = () => abonnes.affichage.forEach((fn) => fn(etat.fenAffichee));
 
 /** Affiche une partie ({id, partie, resume} renvoyé par l'API). */
 export function afficherPartie(donnees, pseudo) {
@@ -54,6 +84,26 @@ export function afficherPartie(donnees, pseudo) {
   remplirListeCoups();
   abonnes.partie.forEach((fn) => fn(etat));
   aller(0);
+}
+
+/**
+ * Échiquier d'analyse libre (« Nouvelle analyse » ou position FEN) : une partie sans coups.
+ * Chaque coup joué à la main crée « Ma variante », analysée par Stockfish et jugée par le coach.
+ * Lève une erreur si la FEN est invalide.
+ */
+export function afficherPositionLibre(fen = FEN_DEPART) {
+  const fenDepart = new Chess(fen).fen(); // valide la FEN (chess.js lève une erreur sinon)
+  const trait = fenDepart.split(" ")[1];
+  afficherPartie({
+    id: `libre:${fenDepart}`,
+    resume: null,
+    partie: {
+      entetes: { White: "Blancs", Black: "Noirs", Event: "Analyse libre" },
+      fen_depart: fenDepart, coups: [], resultat: "*", avertissements: [], libre: true,
+    },
+  });
+  // Les Noirs au trait : on les met en bas, c'est leur position qu'on étudie.
+  if (trait === "b" && etat.orientation === "white") naviguer("retourner");
 }
 
 function orientationParDefaut({ resume, partie }, pseudo) {
@@ -83,6 +133,7 @@ export function aller(ply) {
     lastMove: coup ? [coup.uci.slice(0, 2), coup.uci.slice(2, 4)] : undefined,
     check: coup ? /[+#]$/.test(coup.san) : false,
   });
+  definirFleches([]); // les modules abonnés redessinent les leurs
 
   document.querySelectorAll("#liste-coups .coup").forEach((el) => {
     el.classList.toggle("actif", Number(el.dataset.ply) === etat.ply);
@@ -90,6 +141,7 @@ export function aller(ply) {
   garderVisible(document.querySelector(`#liste-coups .coup[data-ply="${etat.ply}"]`));
   majJoueurs();
   abonnes.position.forEach((fn) => fn(etat));
+  prevenirAffichage();
 }
 
 /** Affiche une position hors de la partie (ligne de Stockfish), sans changer le coup courant. */
@@ -101,7 +153,8 @@ export function montrerPosition(fen, uci = null, formes = []) {
     lastMove: uci ? [uci.slice(0, 2), uci.slice(2, 4)] : undefined,
     check: new Chess(fen).inCheck(),
   });
-  cg.setAutoShapes(formes);
+  definirFleches(formes);
+  prevenirAffichage();
 }
 
 /** Réglages chessground pour que le camp au trait puisse jouer dans `fen`. */
@@ -122,6 +175,7 @@ function coupALaMain(orig, dest) {
   const piece = partie.get(orig);
   // Promotion : toujours en dame (comme dans l'entraînement).
   const promotion = piece?.type === "p" && (dest[1] === "8" || dest[1] === "1") ? "q" : "";
+  if (capteur?.(fen, orig + dest + promotion)) return;
   surCoup?.(fen, orig + dest + promotion);
 }
 
@@ -204,6 +258,14 @@ function remplirInfos() {
   infos.replaceChildren();
 
   const titre = document.createElement("h3");
+  if (etat.partie.libre) {
+    titre.textContent = "Analyse libre";
+    const aide = document.createElement("p");
+    aide.className = "doux";
+    aide.textContent = "Déplace les pièces des deux camps : Stockfish analyse chaque position et le coach juge chaque coup.";
+    infos.append(titre, aide);
+    return;
+  }
   titre.textContent = `${entetes.White || "Blancs"} – ${entetes.Black || "Noirs"}`;
   infos.append(titre);
 

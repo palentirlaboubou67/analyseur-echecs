@@ -119,6 +119,26 @@ const contient = (liste, [t, sq]) => liste.some(([t2, sq2]) => t2 === t && sq2 =
 export { contient };
 
 /**
+ * Menaces qui pèsent sur le camp au trait (option « Afficher les menaces ») :
+ * l'échec en cours, et chaque pièce en prise (non défendue, ou attaquée par moins cher),
+ * avec l'attaquant le moins cher. -> [{orig, dest}] (flèche de l'attaquant vers la cible)
+ */
+export function menaces(fen) {
+  const position = new Position(fen);
+  const camp = position.trait;
+  const resultat = [];
+  const roi = position.roi(camp);
+  if (roi) for (const sq of position.attaquants(roi, adversaire(camp))) resultat.push({ orig: sq, dest: roi });
+  for (const [, sq] of piecesEnPrise(position, camp)) {
+    const attaquants = position.attaquants(sq, adversaire(camp));
+    const moinsCher = attaquants.reduce((a, b) =>
+      ((VALEURS[position.piece(b).type] || 100) < (VALEURS[position.piece(a).type] || 100) ? b : a));
+    resultat.push({ orig: moinsCher, dest: sq });
+  }
+  return resultat;
+}
+
+/**
  * Le motif tactique le plus marquant créé par un coup, lu sur l'échiquier.
  * -> {type: mat|fourchette|clouage|decouverte|prise_gratuite|echec, piece, case, cibles} ou null
  */

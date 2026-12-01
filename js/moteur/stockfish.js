@@ -59,11 +59,24 @@ class Moteur {
    * Meilleures lignes d'une position : [{eval, uci, san}], la meilleure d'abord.
    * reglage = {profondeur, tempsMax (ms)} ; le premier atteint arrête la recherche.
    */
-  analyser(fen, reglage, nbLignes = 3, priorite = 0) {
+  analyser(fen, reglage, nbLignes = 3, priorite = 0, { interruptible = false } = {}) {
     return new Promise((resoudre, rejeter) => {
-      this.file.push({ fen, reglage, nbLignes, priorite, resoudre, rejeter, ordre: performance.now() });
+      this.file.push({ fen, reglage, nbLignes, priorite, interruptible, resoudre, rejeter, ordre: performance.now() });
       this.suivant();
     });
+  }
+
+  /**
+   * Abandonne les demandes « interruptibles » (analyse en direct d'une position qu'on ne regarde
+   * plus) : celles en attente sont résolues avec [] ; celle en cours s'arrête tout de suite et
+   * renvoie les lignes trouvées jusque-là (moins profondes : l'appelant ne doit pas les garder).
+   */
+  interrompre() {
+    this.file = this.file.filter((t) => {
+      if (t.interruptible) t.resoudre([]);
+      return !t.interruptible;
+    });
+    if (this.courante?.interruptible && this.worker) this.worker.postMessage("stop");
   }
 
   async suivant() {
@@ -71,6 +84,7 @@ class Moteur {
     this.file.sort((a, b) => b.priorite - a.priorite || a.ordre - b.ordre);
     const tache = this.file.shift();
     this.occupe = true;
+    this.courante = tache;
     try {
       await this.demarrer();
       tache.resoudre(await this.chercher(tache.fen, tache.reglage, tache.nbLignes));
@@ -78,6 +92,7 @@ class Moteur {
       tache.rejeter(err instanceof ErreurMoteur ? err : new ErreurMoteur(`Erreur de Stockfish (${err.message}).`));
     } finally {
       this.occupe = false;
+      this.courante = null;
       this.suivant();
     }
   }
@@ -100,7 +115,7 @@ class Moteur {
         const uci = info.pv.slice(0, LONGUEUR_LIGNE);
         // UCI donne le score du point de vue du camp au trait : on le ramène aux Blancs.
         const signe = trait === "w" ? 1 : -1;
-        return { eval: { type: info.type, valeur: info.valeur * signe }, uci, san: sansDepuis(fen, uci) };
+        return { eval: { type: info.type, valeur: info.valeur * signe }, uci, san: sansDepuis(fen, uci), profondeur: info.profondeur };
       })
       .filter((l) => l.san.length);
   }
@@ -114,7 +129,8 @@ function lireInfo(ligne) {
   const i = mots.indexOf("score");
   if (i < 0) return null;
   const type = mots[i + 1] === "mate" ? "mat" : "cp";
-  return { multipv, type, valeur: Number(mots[i + 2]), pv: mots.slice(mots.indexOf("pv") + 1) };
+  const profondeur = mots.includes("depth") ? Number(mots[mots.indexOf("depth") + 1]) : null;
+  return { multipv, type, valeur: Number(mots[i + 2]), pv: mots.slice(mots.indexOf("pv") + 1), profondeur };
 }
 
 export const moteur = new Moteur();

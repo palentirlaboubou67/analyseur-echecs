@@ -11,11 +11,11 @@ const $ = (sel) => document.querySelector(sel);
 const CLE_REGLAGES = "analyseur.entrainement";
 const MAUVAIS = new Set(["imprecision", "erreur", "manquee", "gaffe"]);
 const SINGULIERS = {
-  brillant: "coup brillant", meilleur: "meilleur coup", excellent: "coup excellent", bon: "bon coup",
+  brillant: "coup brillant", tresbon: "très bon coup", meilleur: "meilleur coup", excellent: "coup excellent", bon: "bon coup",
   livre: "coup de théorie", imprecision: "imprécision", erreur: "erreur", manquee: "occasion manquée", gaffe: "gaffe",
 };
 const PLURIELS = {
-  brillant: "coups brillants", meilleur: "meilleurs coups", excellent: "coups excellents", bon: "bons coups",
+  brillant: "coups brillants", tresbon: "très bons coups", meilleur: "meilleurs coups", excellent: "coups excellents", bon: "bons coups",
   livre: "coups de théorie", imprecision: "imprécisions", erreur: "erreurs", manquee: "occasions manquées", gaffe: "gaffes",
 };
 const nombre = (x) => x.toLocaleString("fr-FR", { maximumFractionDigits: 1 });
@@ -95,7 +95,7 @@ $("#recherche-ouverture").addEventListener("change", (e) => {
   majOuvertureChoisie();
 });
 
-$("#bouton-commencer").addEventListener("click", () => {
+$("#bouton-commencer-entrainement").addEventListener("click", () => {
   const cible = base?.ouverture($("#choix-ouverture").value);
   if (!cible) return;
   const couleurBot = $("#couleur-bot").value;

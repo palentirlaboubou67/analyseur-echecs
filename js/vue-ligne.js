@@ -9,7 +9,7 @@ import { aller, definirFleches, etatPlateau, intercepterNavigation, montrerPosit
 import { Chess, jouerUci } from "./echecs.js";
 import { commenterLigne } from "./explication/ligne.js";
 import { jugerCoup } from "./review/juger.js";
-import { CATEGORIES } from "./review/classification.js";
+import { BONNES_CATEGORIES, CATEGORIES } from "./review/classification.js";
 import { gainBlancs } from "./review/probabilites.js";
 import { evaluationTerminale, estTerminee } from "./moteur/analyse.js";
 import { moteur } from "./moteur/stockfish.js";
@@ -19,7 +19,7 @@ const $ = (sel) => document.querySelector(sel);
 const DELAI_LECTURE = 1300;                            // ms entre deux coups en lecture automatique
 const REGLAGE_DIRECT = { profondeur: 14, tempsMax: 700 }; // analyse des positions de la variante
 const PRIORITE = 10;                                    // avant une analyse de partie en cours
-const BONS = new Set(["brillant", "meilleur", "excellent", "bon", "livre"]);
+const BONS = BONNES_CATEGORIES;
 
 // ligne = {titre, fen, intro, coups: [{uci, san, fen, fenAvant, numero, couleur, phrases, parMoi, avis}],
 //          i (coups affichés : 0 = position de départ), minuteur}
@@ -60,6 +60,8 @@ function demarrer(nouvelle) {
   ligne = { minuteur: null, ...nouvelle };
   intercepterNavigation(gererNavigation);
   afficher();
+  // La carte de la ligne est en haut du panneau : on y remonte pour la voir.
+  $(".corps-panneau")?.scrollTo({ top: 0, behavior: "smooth" });
   // Sur téléphone, la carte est sous l'échiquier : on cale la page sur l'échiquier,
   // la carte (coups et explication) suit juste en dessous.
   if (window.matchMedia("(max-width: 820px)").matches) {
@@ -82,7 +84,7 @@ surCoupJoue((fenAvant, uci) => {
     demarrer({
       titre: "Ma variante",
       fen: fenAvant,
-      intro: `Tes coups ${depuis}. La partie d'origine n'est pas modifiée.`,
+      intro: partie.libre ? `Tes coups ${depuis}.` : `Tes coups ${depuis}. La partie d'origine n'est pas modifiée.`,
       coups: [], i: 0,
     });
   } else if (ligne.coups[ligne.i]?.uci === uci) {
@@ -212,7 +214,7 @@ function afficher() {
   carte.hidden = false;
 
   const entete = el("div", "entete-ligne");
-  const fermerBtn = el("button", "fermer-ligne", "✕ Revenir à la partie");
+  const fermerBtn = el("button", "fermer-ligne", etatPlateau().partie.libre ? "✕ Revenir au départ" : "✕ Revenir à la partie");
   fermerBtn.addEventListener("click", () => fermer(true));
   entete.append(el("h3", "", titre), fermerBtn);
   carte.append(entete);

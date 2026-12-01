@@ -1,13 +1,13 @@
 {
   "name": "Analyseur d'échecs",
   "short_name": "Échecs",
-  "description": "Revois tes parties chess.com avec Stockfish et entraîne-toi aux ouvertures, avec un coach en français.",
+  "description": "Revue de parties et analyse Stockfish dans le navigateur, avec un coach qui explique chaque coup en français.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#b8c8d4",
-  "theme_color": "#b8c8d4",
+  "background_color": "#312e2b",
+  "theme_color": "#262421",
   "icons": [
     { "src": "icones/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icones/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

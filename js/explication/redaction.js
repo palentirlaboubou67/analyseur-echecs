@@ -9,7 +9,7 @@ import {
   aPieceEn, accord, bilanLigne, contient, ideeOuverture, nomPiece, numeroter, pieceEn, piecesEnPrise,
 } from "./faits.js";
 
-const BONNES = new Set(["brillant", "meilleur", "excellent", "bon", "livre"]);
+const BONNES = new Set(["brillant", "tresbon", "meilleur", "excellent", "bon", "livre"]);
 const LONGUEUR = 6; // demi-coups montrés dans une ligne
 
 const PHRASES_OUVERTURE_BONNES = {
@@ -98,6 +98,9 @@ class Contexte {
 
     if (categorie === "brillant") {
       phrases.push(`Un sacrifice ! ${majuscule(pieceEn(this.piece, this.arrivee))} reste en prise, mais Stockfish confirme que c'est le meilleur choix.`);
+    }
+    if (categorie === "tresbon") {
+      phrases.push("Très bon coup : c'était le seul bon coup. Selon Stockfish, tous les autres coups faisaient nettement baisser les chances de gain.");
     }
     if (bilan?.mat) {
       phrases.push(`Ce coup mène à un mat en ${bilan.mat} : ${numeroter(this.fen, bilan.sans, 2 * bilan.mat - 1)}.`);
