@@ -315,6 +315,16 @@ cg-board square.move-dest:hover { background: rgba(20, 85, 30, 0.3); }
 .coup[data-classe="gaffe"] { --c: var(--c-gaffe); }
 .coup[data-classe="brillant"], .coup[data-classe="tresbon"], .coup[data-classe="imprecision"],
 .coup[data-classe="erreur"], .coup[data-classe="manquee"], .coup[data-classe="gaffe"] { color: var(--c); }
+/* Temps passé par coup : une 4e colonne avec une barre par coup (blanc puis noir) */
+.temps-ligne { display: none; }
+.liste-coups.avec-temps:not(.masquer-temps) .ligne-coup { grid-template-columns: 2.6em 1fr 1fr 5.6em; }
+.liste-coups.avec-temps:not(.masquer-temps) .temps-ligne { display: flex; flex-direction: column; justify-content: center; gap: 2px; padding-right: 8px; }
+.temps { display: flex; align-items: center; gap: 4px; height: 11px; }
+.piste-temps { width: 1.9em; height: 5px; flex: none; }
+.barre-temps { display: block; height: 100%; border-radius: 2px; margin-left: auto; }
+.temps.blancs .barre-temps { background: #d9d6d1; }
+.temps.noirs .barre-temps { background: #6f6b66; }
+.valeur-temps { font-size: 0.66rem; color: var(--doux); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .astuce { margin: 6px 2px 0; font-size: 0.8rem; }
 .en-ligne .astuce { display: none; }
 
@@ -371,6 +381,7 @@ cg-board square.move-dest:hover { background: rgba(20, 85, 30, 0.3); }
 .joueur-bilan.noirs .precision-valeur { background: var(--eval-noir); color: var(--eval-blanc); box-shadow: inset 0 0 0 1px #5a5651; }
 .joueur-bilan small { color: var(--doux); font-size: 0.74rem; }
 .joueur-bilan .niveau { font-weight: 700; margin-top: 6px; cursor: help; }
+.joueur-bilan .temps-bilan { margin-top: 6px; font-size: 0.8rem; color: var(--doux); cursor: help; }
 .ouverture-bilan { margin: 10px 2px 0; color: var(--doux); font-size: 0.88rem; }
 
 .compteurs { width: 100%; border-collapse: collapse; font-size: 0.9rem; background: var(--bloc); border-radius: var(--rayon); overflow: hidden; }

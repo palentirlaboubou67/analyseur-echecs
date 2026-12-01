@@ -9,6 +9,7 @@ import { flechesCoach } from "../js/review/fleches.js";
 import { coupsTheorie, indexerParties, pourcentages, statsPosition } from "../js/ouvertures/explorateur.js";
 import { ecrirePgn, nomFichier, texteEvalPgn, textePendule } from "../js/export/pgn.js";
 import { TYPES_DE_SONS, son, typeDeSon } from "../js/sons.js";
+import { bilanTemps, formaterDuree, lireCadence, tempsParCoup } from "../js/review/temps.js";
 import {
   PLACEMENT_DEPART, casesEnPassant, construireFen, lireFenEditeur, lirePlacement, problemePosition, roquesPossibles,
 } from "../js/editeur/position.js";
@@ -608,6 +609,30 @@ test("sons : le bon son pour chaque coup", () => {
     ["coup", "prise", "prise", "roque", "roque", "promotion", "echec", "echec", "echec", "echec", null]);
   vrai(["coup", "prise", "roque", "echec", "promotion", "fin", "succes", "refus"].every((t) => TYPES_DE_SONS.includes(t)));
   egal(son("inconnu"), false, "type inconnu : rien ne se passe");
+});
+
+// --- Temps passé par coup ---------------------------------------------------------------------------
+
+test("temps passé par coup d'après les pendules", () => {
+  egal([lireCadence("180+2"), lireCadence("600"), lireCadence("1/259200"), lireCadence(undefined)],
+    [{ base: 180, increment: 2 }, { base: 600, increment: 0 }, null, null]);
+  const p = lirePgn(`[TimeControl "180+2"]
+
+1. e4 {[%clk 0:03:01]} 1... e5 {[%clk 0:02:55.5]} 2. Nf3 {[%clk 0:02:50]} 2... Nc6 2... {[%clk 0:02:57.5]} 3. Bc4 3... Bc5 {[%clk 0:02:40]} *`);
+  // e4 : 180 - 181 + 2 = 1 ; e5 : 180 - 175.5 + 2 = 6.5 ; Nf3 : 181 - 170 + 2 = 13 ; Nc6 : 175.5 - 177.5 + 2 = 0
+  // Bc4 : pendule manquante -> inconnu ; Bc5 : 177.5 - 160 + 2 = 19.5
+  const t = tempsParCoup(p);
+  egal(t, [1, 6.5, 13, 0, null, 19.5]);
+  egal(bilanTemps(p, t, "blancs"), { moyenne: 7, total: 14, max: 13, plyMax: 3, n: 2 });
+  egal(bilanTemps(p, t, "noirs"), { moyenne: 8.7, total: 26, max: 19.5, plyMax: 6, n: 3 });
+  egal(tempsParCoup(lirePgn('[TimeControl "1/259200"]\n\n1. e4 e5 *')), [null, null], "correspondance : pas de temps");
+  egal(tempsParCoup(lirePgn("1. e4 e5 *")), [null, null], "pas de cadence");
+  egal(bilanTemps(lirePgn("1. e4 e5 *"), [null, null], "blancs"), null);
+});
+
+test("durées lisibles", () => {
+  egal([4.25, 0, 9.96, 12, 59.6, 65, 3720, null].map(formaterDuree),
+    ["4,3 s", "0 s", "10 s", "12 s", "1 min 00 s", "1 min 05 s", "1 h 02 min", ""]);
 });
 
 // --- Lancement --------------------------------------------------------------------------------

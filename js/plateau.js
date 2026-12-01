@@ -3,6 +3,7 @@
 import { Chessground } from "../vendor/chessground.js";
 import { Chess, FEN_DEPART, cle, jouerUci } from "./echecs.js";
 import { sonDuCoup } from "./sons.js";
+import { formaterDuree, tempsParCoup } from "./review/temps.js";
 import { menaces } from "./explication/faits.js";
 import { BROSSES } from "./review/fleches.js";
 
@@ -264,8 +265,13 @@ function garderVisible(el) {
 function remplirListeCoups() {
   const conteneur = $("#liste-coups");
   conteneur.replaceChildren();
-  let ligne = null;
-  for (const coup of etat.partie.coups) {
+  // Temps passé sur chaque coup (pendules des parties chess.com) : une petite barre par coup.
+  etat.temps = tempsParCoup(etat.partie);
+  const connus = etat.temps.filter((t) => t != null);
+  const tempsMax = Math.max(1, ...connus);
+  conteneur.classList.toggle("avec-temps", connus.length > 0);
+  let ligne = null, colonneTemps = null;
+  etat.partie.coups.forEach((coup, i) => {
     // Une ligne par numéro de coup ; une partie peut commencer par un coup noir (FEN).
     if (coup.couleur === "blancs" || !ligne) {
       ligne = document.createElement("div");
@@ -275,6 +281,9 @@ function remplirListeCoups() {
       num.textContent = `${coup.numero}.`;
       ligne.append(num);
       if (coup.couleur === "noirs") ligne.append(celluleVide());
+      colonneTemps = document.createElement("span");
+      colonneTemps.className = "temps-ligne";
+      if (coup.couleur === "noirs") colonneTemps.append(barreTemps(null, tempsMax, "blancs"));
       conteneur.append(ligne);
     }
     const el = document.createElement("button");
@@ -283,14 +292,45 @@ function remplirListeCoups() {
     el.textContent = coup.san;
     el.addEventListener("click", () => aller(coup.ply));
     ligne.append(el);
-    if (coup.couleur === "noirs") ligne = null;
+    colonneTemps.append(barreTemps(etat.temps[i], tempsMax, coup.couleur));
+    if (coup.couleur === "noirs") {
+      ligne.append(colonneTemps);
+      ligne = null;
+    }
+  });
+  if (ligne) { // la partie finit sur un coup blanc : on complète la ligne
+    ligne.append(celluleVide(""), colonneTemps);
   }
 }
 
-function celluleVide() {
+/** Petite barre horizontale (longueur relative au coup le plus long) + durée. */
+function barreTemps(secondes, tempsMax, couleur) {
+  const el = document.createElement("span");
+  el.className = `temps ${couleur}`;
+  if (secondes == null) return el;
+  el.title = `${couleur === "blancs" ? "Blancs" : "Noirs"} : ${formaterDuree(secondes)} de réflexion`;
+  const piste = document.createElement("span");
+  piste.className = "piste-temps";
+  const barre = document.createElement("span");
+  barre.className = "barre-temps";
+  barre.style.width = `${Math.max(4, (100 * secondes) / tempsMax)}%`;
+  piste.append(barre);
+  const texte = document.createElement("span");
+  texte.className = "valeur-temps";
+  texte.textContent = formaterDuree(secondes);
+  el.append(piste, texte);
+  return el;
+}
+
+/** Temps passé sur le coup du demi-coup `ply` (secondes), ou null. */
+export function tempsDuCoup(ply) {
+  return etat.temps?.[ply - 1] ?? null;
+}
+
+function celluleVide(texte = "…") {
   const vide = document.createElement("span");
   vide.className = "coup vide";
-  vide.textContent = "…";
+  vide.textContent = texte;
   return vide;
 }
 

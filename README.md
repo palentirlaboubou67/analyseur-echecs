@@ -29,6 +29,10 @@ Site web (PC et téléphone) pour progresser aux échecs, en français, pour un 
   l'analyse (symboles !! ! ?! ? ??, évaluations `[%eval]`, meilleur coup), les pendules `[%clk]` et
   « Ma variante » entre parenthèses ; FEN de la position affichée ; image PNG de la position.
   Le PGN suit la norme (vérifié par chess.js) : il s'ouvre dans chess.com, Lichess, ChessBase…
+- **Temps passé par coup** (parties chess.com avec pendules) : barres dans la liste des coups,
+  « ⏱ Réflexion : … · il restait … » dans la bulle du coach, temps moyen et plus longue réflexion de
+  chaque joueur dans le bilan. Une erreur jouée en moins de 3 s avec au moins 30 s à la pendule reçoit
+  un conseil. Option pour masquer les temps (onglet Analyse › Réglages).
 - **Sons** (bouton en bas de la barre latérale, en haut à droite sur téléphone) : coup, prise, roque,
   échec, promotion, fin de partie, essai réussi, coup refusé à l'entraînement. Ils sont synthétisés
   par le navigateur (Web Audio) : aucun fichier son, rien à télécharger, marche hors ligne.

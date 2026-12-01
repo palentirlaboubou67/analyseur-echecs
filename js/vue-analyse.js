@@ -7,8 +7,9 @@
 
 import * as api from "./api.js";
 import {
-  aller, capterCoups, definirFleches, etatPlateau, montrerPosition, surChangementPosition, surNouvellePartie,
+  aller, capterCoups, definirFleches, etatPlateau, montrerPosition, surChangementPosition, surNouvellePartie, tempsDuCoup,
 } from "./plateau.js";
+import { COUP_RAPIDE, TEMPS_CONFORTABLE, bilanTemps, formaterDuree } from "./review/temps.js";
 import { Chess, jouerUci } from "./echecs.js";
 import { BONNES_CATEGORIES, CATEGORIES } from "./review/classification.js";
 import { momentsCles, niveauEstime, resumeDeroule } from "./review/bilan.js";
@@ -23,6 +24,7 @@ const $ = (sel) => document.querySelector(sel);
 const CLE_REGLAGE = "analyseur.reglage";
 const CLE_SUIVANT = "analyseur.suivant";
 const CLE_FLECHES = "analyseur.fleches";
+const CLE_TEMPS = "analyseur.temps";
 const REGLAGES = ["profonde", "normale", "rapide"]; // du plus précis au moins précis
 const NS_SVG = "http://www.w3.org/2000/svg";
 const L_GRAPHIQUE = 560, H_GRAPHIQUE = 110;
@@ -231,6 +233,14 @@ function afficherBilan() {
       : eloConnu ? `Niveau de jeu estimé pour CETTE partie : la précision comparée à celle attendue à ${eloConnu} Elo (écart limité à 400 points). C'est une approximation, qui varie beaucoup d'une partie à l'autre.`
         : "Niveau de jeu estimé pour CETTE partie, d'après la précision seule (Elo du joueur inconnu). C'est une approximation, qui varie beaucoup d'une partie à l'autre.";
     bloc.append(niv, el("small", "", "niveau estimé"));
+    const temps = bilanTemps(partie, partie.coups.map((c) => tempsDuCoup(c.ply)), couleur);
+    if (temps) {
+      const ligne = el("span", "temps-bilan", `⏱ ${formaterDuree(temps.moyenne)} par coup`);
+      const long = partie.coups[temps.plyMax - 1];
+      ligne.title = `Temps moyen sur ${temps.n} coups. Plus longue réflexion : ${formaterDuree(temps.max)} `
+        + `(${long.numero}${long.couleur === "blancs" ? "." : "…"} ${long.san}).`;
+      bloc.append(ligne);
+    }
     joueurs.append(bloc);
   }
   const conteneur = $("#resume-analyse");
@@ -311,6 +321,15 @@ $("#option-suivant").addEventListener("change", (e) => {
   majPosition(etatPlateau());
 });
 $("#reglage-analyse").value = lire(CLE_REGLAGE, "normale");
+// Temps passé par coup : liste des coups et bulle du coach (réglage dans l'onglet Analyse).
+const tempsVisibles = () => $("#option-temps").checked;
+$("#option-temps").checked = lire(CLE_TEMPS, "1") === "1";
+$("#liste-coups").classList.toggle("masquer-temps", !tempsVisibles());
+$("#option-temps").addEventListener("change", (e) => {
+  ecrire(CLE_TEMPS, e.target.checked ? "1" : "0");
+  $("#liste-coups").classList.toggle("masquer-temps", !e.target.checked);
+  majPosition(etatPlateau());
+});
 $("#fleches-revue").value = lire(CLE_FLECHES, "tout");
 if (!$("#fleches-revue").value) $("#fleches-revue").value = "tout"; // valeur enregistrée inconnue
 $("#fleches-revue").addEventListener("change", (e) => {
@@ -436,8 +455,20 @@ function afficherDetailCoup({ ply, partie }, coupJoue, infoCoup) {
     // Explications rédigées à partir des faits de la position et des lignes de Stockfish.
     const phrases = analyse.explications?.[ply - 1];
     for (const phrase of phrases?.length ? phrases : [phraseCoup(infoCoup)]) bulle.append(el("p", "", phrase));
+    // Temps de réflexion (parties avec pendules) ; une erreur jouée très vite avec du temps en réserve
+    // mérite un conseil, c'est souvent là que se perdent les parties à ce niveau.
+    const temps = tempsDuCoup(ply);
+    const fautif = ["erreur", "gaffe", "manquee"].includes(infoCoup.classification);
+    if (temps != null && fautif && temps < COUP_RAPIDE && coupJoue.pendule >= TEMPS_CONFORTABLE) {
+      bulle.append(el("p", "", `Joué en ${formaterDuree(temps)} alors qu'il restait ${formaterDuree(coupJoue.pendule)} à la pendule : `
+        + "quelques secondes pour vérifier les menaces adverses auraient pu éviter cette erreur."));
+    }
     if (!BONNES_CATEGORIES.has(infoCoup.classification)) {
       bulle.append(el("p", "chances", `Chances de gain : ${nombre(infoCoup.gain_avant)} % → ${nombre(infoCoup.gain_apres)} %`));
+    }
+    if (temps != null && tempsVisibles()) {
+      const reste = coupJoue.pendule != null ? ` · il restait ${formaterDuree(coupJoue.pendule)}` : "";
+      bulle.append(el("p", "chances", `⏱ Réflexion : ${formaterDuree(temps)}${reste}`));
     }
     carte.append(bulle);
   }

@@ -84,7 +84,10 @@ pas repris : il faudrait un serveur, et l'application n'en a pas.
 Sixième lot : **sons** synthétisés (coup, prise, roque, échec, promotion, fin, essai réussi, refus),
 avec un bouton pour les couper. Pas de thèmes sonores multiples.
 
-Reste à faire (par ordre d'utilité) : temps passé par coup, lecture à voix haute.
+Septième lot : **temps passé par coup** (liste des coups, bulle du coach, bilan, conseil sur les
+erreurs jouées trop vite).
+
+Reste à faire : lecture à voix haute du coach.
 
 ## 5. Priorités proposées au départ
 
